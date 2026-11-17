@@ -518,7 +518,16 @@ pub(super) fn render_panes(
         }
     }
 
-    render_pane_borders(app, ws, pane_infos, split_borders, frame);
+    let focus_color = active_frame_color(app, ws.tabs.get(target.tab_index));
+    render_pane_borders(app, ws, pane_infos, split_borders, focus_color, frame);
+}
+
+/// The focused pane frame reuses the tab color setting so the active tab and
+/// its active pane read as one; uncolored tabs keep the palette accent.
+fn active_frame_color(app: &AppState, tab: Option<&crate::workspace::Tab>) -> Color {
+    tab.and_then(|tab| tab.color)
+        .map(crate::tab_color::TabColor::background)
+        .unwrap_or(app.palette.accent)
 }
 
 pub(crate) fn popup_pane_rects(app: &AppState, area: Rect) -> Option<(Rect, Rect)> {
@@ -565,6 +574,7 @@ fn render_pane_borders(
     ws: &crate::workspace::Workspace,
     pane_infos: &[PaneInfo],
     split_borders: &[crate::layout::SplitBorder],
+    focus_color: Color,
     frame: &mut Frame,
 ) {
     if !app.pane_borders.draws_borders() || pane_infos.iter().all(|info| info.borders.is_empty()) {
@@ -597,14 +607,14 @@ fn render_pane_borders(
         let cell = &mut buf[(x, y)];
         cell.set_symbol(symbol);
         let color = if focused {
-            app.palette.accent
+            focus_color
         } else {
             app.palette.overlay0
         };
         cell.set_style(Style::default().fg(color));
     }
 
-    render_pane_border_titles(app, ws, pane_infos, frame);
+    render_pane_border_titles(app, ws, pane_infos, focus_color, frame);
 }
 
 fn add_split_border_cells(
@@ -733,6 +743,7 @@ fn render_pane_border_titles(
     app: &AppState,
     ws: &crate::workspace::Workspace,
     pane_infos: &[PaneInfo],
+    focus_color: Color,
     frame: &mut Frame,
 ) {
     let buf = frame.buffer_mut();
@@ -764,7 +775,7 @@ fn render_pane_border_titles(
             continue;
         }
         let color = if info.is_focused {
-            app.palette.accent
+            focus_color
         } else {
             app.palette.overlay0
         };
@@ -953,7 +964,15 @@ mod tests {
         split_borders: &[crate::layout::SplitBorder],
         frame: &mut Frame,
     ) {
-        render_pane_borders(app, ws, &app.view.pane_infos, split_borders, frame);
+        let focus_color = active_frame_color(app, ws.tabs.first());
+        render_pane_borders(
+            app,
+            ws,
+            &app.view.pane_infos,
+            split_borders,
+            focus_color,
+            frame,
+        );
     }
 
     #[test]
@@ -1268,6 +1287,53 @@ mod tests {
         assert_eq!(buffer[(2, 2)].style().fg, Some(app.palette.accent));
         assert_eq!(buffer[(2, 1)].symbol(), "│");
         assert_eq!(buffer[(2, 1)].style().fg, Some(app.palette.accent));
+    }
+
+    #[test]
+    fn focused_pane_frame_reuses_the_tab_color_setting() {
+        let mut app = AppState::test_new();
+        app.pane_gaps = true;
+        app.view.terminal_area = Rect::new(0, 0, 4, 3);
+        app.view.pane_infos = vec![
+            PaneInfo {
+                id: PaneId::from_raw(1),
+                rect: Rect::new(0, 0, 2, 3),
+                inner_rect: Rect::default(),
+                scrollbar_rect: None,
+                borders: Borders::ALL,
+                is_focused: true,
+            },
+            PaneInfo {
+                id: PaneId::from_raw(2),
+                rect: Rect::new(2, 0, 2, 3),
+                inner_rect: Rect::default(),
+                scrollbar_rect: None,
+                borders: Borders::ALL,
+                is_focused: false,
+            },
+        ];
+        let mut ws = Workspace::test_new("test");
+        let color: crate::tab_color::TabColor = "#DD0531".parse().unwrap();
+        ws.tabs[0].color = Some(color);
+        let mut terminal =
+            ratatui::Terminal::new(ratatui::backend::TestBackend::new(4, 3)).unwrap();
+
+        terminal
+            .draw(|frame| render_view_pane_borders(&app, &ws, &[], frame))
+            .unwrap();
+
+        let buffer = terminal.backend().buffer();
+        assert_eq!(buffer[(1, 1)].style().fg, Some(color.background()));
+        assert_eq!(buffer[(2, 1)].style().fg, Some(app.palette.overlay0));
+
+        ws.tabs[0].color = None;
+        terminal
+            .draw(|frame| render_view_pane_borders(&app, &ws, &[], frame))
+            .unwrap();
+        assert_eq!(
+            terminal.backend().buffer()[(1, 1)].style().fg,
+            Some(app.palette.accent)
+        );
     }
 
     #[test]

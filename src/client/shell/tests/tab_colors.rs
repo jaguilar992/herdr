@@ -15,7 +15,7 @@ fn endpoint_requests(outcome: &ClientShellInput) -> Vec<&crate::api::schema::Req
 }
 
 #[test]
-fn active_tab_has_a_white_left_corner_with_and_without_custom_color() {
+fn active_tab_has_a_contrasting_left_marker_with_and_without_custom_color() {
     let config = ClientShellConfig::from_config(&Config::default());
     let area = Rect::new(0, 0, 80, 1);
     let colors = [("tab_1".into(), "#34699A".parse().unwrap())]
@@ -47,11 +47,12 @@ fn active_tab_has_a_white_left_corner_with_and_without_custom_color() {
             for (index, (rect, _)) in hits.tabs.iter().enumerate() {
                 let cell = &buffer[(rect.x, rect.y)];
                 if index == focused {
-                    assert_eq!(cell.symbol(), "◤");
-                    assert_eq!(cell.fg, ratatui::style::Color::Rgb(255, 255, 255));
+                    assert_eq!(cell.symbol(), "▌");
+                    assert_eq!(cell.fg, buffer[(rect.x + 1, rect.y)].fg);
                     assert_eq!(cell.bg, buffer[(rect.x + 1, rect.y)].bg);
+                    assert_ne!(cell.fg, cell.bg);
                 } else {
-                    assert_ne!(cell.symbol(), "◤");
+                    assert_ne!(cell.symbol(), "▌");
                 }
             }
         }
@@ -59,7 +60,7 @@ fn active_tab_has_a_white_left_corner_with_and_without_custom_color() {
 }
 
 #[test]
-fn active_tab_corner_remains_visible_when_tabs_scroll() {
+fn active_tab_marker_remains_visible_when_tabs_scroll() {
     for mouse_capture in [false, true] {
         let mut config = ClientShellConfig::from_config(&Config::default());
         config.mouse_capture = mouse_capture;
@@ -89,11 +90,8 @@ fn active_tab_corner_remains_visible_when_tabs_scroll() {
         );
         let (rect, tab_id) = &hits.tabs[0];
         assert_eq!(tab_id, "tab_2");
-        assert_eq!(buffer[(rect.x, rect.y)].symbol(), "◤");
-        assert_eq!(
-            buffer[(rect.x, rect.y)].fg,
-            ratatui::style::Color::Rgb(255, 255, 255)
-        );
+        assert_eq!(buffer[(rect.x, rect.y)].symbol(), "▌");
+        assert_ne!(buffer[(rect.x, rect.y)].fg, buffer[(rect.x, rect.y)].bg);
     }
 }
 
@@ -138,17 +136,8 @@ fn tab_color_render_preserves_legacy_styles_and_geometry() {
             colored[(x, 0)].bg,
             ratatui::style::Color::Rgb(255, 255, 255)
         );
-        assert_eq!(
-            colored[(x, 0)].fg,
-            if x == rect.x {
-                ratatui::style::Color::Rgb(255, 255, 255)
-            } else {
-                ratatui::style::Color::Black
-            }
-        );
-        assert!(colored[(x, 0)]
-            .modifier
-            .contains(Modifier::BOLD | Modifier::UNDERLINED));
+        assert_eq!(colored[(x, 0)].fg, ratatui::style::Color::Black);
+        assert!(colored[(x, 0)].modifier.contains(Modifier::BOLD));
     }
     assert_eq!(legacy[(rect.x, 0)].bg, config.palette.accent);
     let mut unchanged = Buffer::empty(area);
@@ -167,7 +156,7 @@ fn tab_color_render_preserves_legacy_styles_and_geometry() {
 }
 
 #[test]
-fn tab_color_inactive_background_and_text_are_independent_of_focus_and_label() {
+fn tab_color_inactive_tabs_are_muted_and_independent_of_label() {
     let mut projected = snapshot();
     projected.tabs[0].focused = false;
     projected.tabs[0].custom_label = true;
@@ -190,8 +179,9 @@ fn tab_color_inactive_background_and_text_are_independent_of_focus_and_label() {
             &mut hits,
         );
         let cell = &buffer[(hits.tabs[0].0.x, 0)];
-        assert_eq!(cell.bg, color.background());
-        assert_eq!(cell.fg, color.foreground());
+        let muted = color.muted(config.palette.surface0);
+        assert_eq!(cell.bg, muted.background());
+        assert_eq!(cell.fg, muted.foreground());
         assert!(!cell
             .modifier
             .intersects(Modifier::BOLD | Modifier::UNDERLINED));

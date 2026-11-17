@@ -63,6 +63,20 @@ impl TabColor {
         ratatui::style::Color::Rgb(self.0, self.1, self.2)
     }
 
+    /// Blend toward `base` so inactive colored tabs keep their identity while
+    /// the active tab stays the most prominent. Non-RGB bases blend toward black.
+    pub(crate) fn muted(self, base: ratatui::style::Color) -> Self {
+        const AMOUNT: u16 = 45;
+        let (r, g, b) = match base {
+            ratatui::style::Color::Rgb(r, g, b) => (r, g, b),
+            _ => (0, 0, 0),
+        };
+        let mix = |color: u8, base: u8| {
+            ((u16::from(color) * AMOUNT + u16::from(base) * (100 - AMOUNT) + 50) / 100) as u8
+        };
+        Self(mix(self.0, r), mix(self.1, g), mix(self.2, b))
+    }
+
     pub(crate) fn foreground(self) -> ratatui::style::Color {
         let linear = |value: u8| {
             let value = f64::from(value) / 255.0;
@@ -107,6 +121,23 @@ mod tests {
             assert!(invalid.parse::<TabColor>().is_err(), "{invalid}");
             assert!(serde_json::from_value::<TabColor>(serde_json::json!(invalid)).is_err());
         }
+    }
+
+    #[test]
+    fn muted_tab_color_blends_toward_the_base() {
+        let color: TabColor = "#FF0000".parse().unwrap();
+        assert_eq!(
+            color.muted(ratatui::style::Color::Rgb(0, 0, 0)),
+            TabColor(115, 0, 0)
+        );
+        assert_eq!(
+            color.muted(ratatui::style::Color::Rgb(255, 255, 255)),
+            TabColor(255, 140, 140)
+        );
+        assert_eq!(
+            color.muted(ratatui::style::Color::Reset),
+            TabColor(115, 0, 0)
+        );
     }
 
     #[test]
