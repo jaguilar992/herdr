@@ -4270,6 +4270,25 @@
             }
           ]
         },
+        "TabColorSetParams": {
+          "properties": {
+            "color": {
+              "examples": [
+                "#007FFF"
+              ],
+              "pattern": "^#[0-9A-Fa-f]{6}$",
+              "type": "string"
+            },
+            "tab_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "tab_id",
+            "color"
+          ],
+          "type": "object"
+        },
         "TabCreateParams": {
           "properties": {
             "cwd": {
@@ -6305,6 +6324,38 @@
             },
             "params": {
               "$ref": "#/schemas/request/$defs/PluginPaneCloseParams"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "tab.color.get",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/TabTarget"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "method": {
+              "const": "tab.color.set",
+              "type": "string"
+            },
+            "params": {
+              "$ref": "#/schemas/request/$defs/TabColorSetParams"
             }
           },
           "required": [
@@ -10415,6 +10466,32 @@
                 "type"
               ],
               "type": "object"
+            },
+            {
+              "properties": {
+                "color": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/schemas/success_response/$defs/TabColor"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "tab_id": {
+                  "type": "string"
+                },
+                "type": {
+                  "const": "tab_color",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "tab_id"
+              ],
+              "type": "object"
             }
           ]
         },
@@ -10532,6 +10609,13 @@
             "right",
             "down"
           ],
+          "type": "string"
+        },
+        "TabColor": {
+          "examples": [
+            "#007FFF"
+          ],
+          "pattern": "^#[0-9A-Fa-f]{6}$",
           "type": "string"
         },
         "TabInfo": {

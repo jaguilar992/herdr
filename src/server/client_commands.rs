@@ -256,6 +256,14 @@ mod tests {
         );
 
         assert_eq!(
+            actual.remove("tab.color.get").as_deref(),
+            Some("1dcfdf047f5d731ea89f165304621c47a8a6e105f4ef56a0c1354db13319cb2a")
+        );
+        assert_eq!(
+            actual.remove("tab.color.set").as_deref(),
+            Some("db2e9f1bbdca40a841078db9009eda2af0a060a5780fa09a89a1d7b11ad3fe2a")
+        );
+        assert_eq!(
             actual, expected,
             "an existing endpoint method changed shape; add load-bearing behavior as a new advertised method or explicitly gate new fields"
         );

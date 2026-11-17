@@ -278,6 +278,10 @@ pub enum ResponseResult {
         projection_revision: u64,
     },
     Ok {},
+    TabColor {
+        tab_id: String,
+        color: Option<crate::tab_color::TabColor>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]

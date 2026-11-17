@@ -315,6 +315,11 @@ pub(super) fn render_shell(
             layout.tab_bar,
             snapshot,
             config,
+            state
+                .endpoints
+                .iter()
+                .find(|endpoint| &endpoint.endpoint_id == state.active_endpoint_id)
+                .and_then(|endpoint| endpoint.tab_colors(snapshot)),
             state.tab_scroll,
             state.reveal_focused_tab,
             state.tab_drag_insert_index,

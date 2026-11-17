@@ -562,6 +562,9 @@ impl ClientShellState {
         matches!(
             self.overlay.as_ref(),
             Some(ClientShellOverlay::Rename(_))
+                | Some(ClientShellOverlay::TabColor(
+                    super::tab_colors::ClientTabColorOverlay { custom: true, .. }
+                ))
                 | Some(ClientShellOverlay::WorktreeCreate(
                     ClientWorktreeCreateOverlay {
                         creating: false,
