@@ -1,6 +1,7 @@
 use super::*;
 
 const TAB_SCROLL_BUTTON_WIDTH: u16 = 3;
+pub(crate) const ACTIVE_TAB_MARKER: &str = "▌";
 const MIN_TAB_STRIP_WIDTH: u16 =
     MIN_TAB_WIDTH + NEW_TAB_WIDTH + TAB_SCROLL_BUTTON_WIDTH.saturating_mul(2);
 
@@ -92,7 +93,7 @@ pub(crate) fn render_tab_bar(
 
     let mut first_visible = None;
     let mut last_visible = None;
-    let mut focused_corner = None;
+    let mut focused_marker = None;
     for (index, tab) in tabs.iter().enumerate().skip(*tab_scroll) {
         let name = tab_label(tab);
         let desired = desired_widths[index];
@@ -103,13 +104,16 @@ pub(crate) fn render_tab_bar(
         }
         let rect = Rect::new(x, area.y, width, 1);
         let style = if let Some(color) = colors.and_then(|colors| colors.get(&tab.tab_id)) {
-            let base = Style::default()
-                .fg(color.foreground())
-                .bg(color.background());
             if tab.focused {
-                base.add_modifier(Modifier::BOLD | Modifier::UNDERLINED)
+                Style::default()
+                    .fg(color.foreground())
+                    .bg(color.background())
+                    .add_modifier(Modifier::BOLD)
             } else {
-                base
+                let muted = color.muted(palette.surface0);
+                Style::default()
+                    .fg(muted.foreground())
+                    .bg(muted.background())
             }
         } else if tab.focused {
             let base = Style::default()
@@ -135,7 +139,7 @@ pub(crate) fn render_tab_bar(
         );
         put_text(buffer, rect.x, rect.y, rect.width, &text, style);
         if tab.focused {
-            focused_corner = Some((rect.x, style));
+            focused_marker = Some((rect.x, style));
         }
         hits.tabs.push((rect, tab.tab_id.clone()));
         first_visible.get_or_insert(index);
@@ -222,15 +226,10 @@ pub(crate) fn render_tab_bar(
         );
     }
 
-    if let Some((x, style)) = focused_corner {
-        put_text(
-            buffer,
-            x,
-            area.y,
-            1,
-            "◤",
-            style.fg(ratatui::style::Color::Rgb(255, 255, 255)),
-        );
+    if let Some((x, style)) = focused_marker {
+        // The marker inherits the tab's contrast text color so it stays visible
+        // on any tab background, light or dark.
+        put_text(buffer, x, area.y, 1, ACTIVE_TAB_MARKER, style);
     }
 
     if let Some(insert_index) = tab_drag_insert_index {
