@@ -63,20 +63,6 @@ impl TabColor {
         ratatui::style::Color::Rgb(self.0, self.1, self.2)
     }
 
-    /// Blend toward `base` so inactive colored tabs keep their identity while
-    /// the active tab stays the most prominent. Non-RGB bases blend toward black.
-    pub(crate) fn muted(self, base: ratatui::style::Color) -> Self {
-        const AMOUNT: u16 = 45;
-        let (r, g, b) = match base {
-            ratatui::style::Color::Rgb(r, g, b) => (r, g, b),
-            _ => (0, 0, 0),
-        };
-        let mix = |color: u8, base: u8| {
-            ((u16::from(color) * AMOUNT + u16::from(base) * (100 - AMOUNT) + 50) / 100) as u8
-        };
-        Self(mix(self.0, r), mix(self.1, g), mix(self.2, b))
-    }
-
     pub(crate) fn foreground(self) -> ratatui::style::Color {
         let linear = |value: u8| {
             let value = f64::from(value) / 255.0;
@@ -87,10 +73,12 @@ impl TabColor {
             }
         };
         let luminance = 0.2126 * linear(self.0) + 0.7152 * linear(self.1) + 0.0722 * linear(self.2);
+        // Exact RGB, not named ANSI colors: terminal themes remap ANSI black and
+        // white (often to grays), which would undo the computed contrast.
         if (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) {
-            ratatui::style::Color::Black
+            ratatui::style::Color::Rgb(0, 0, 0)
         } else {
-            ratatui::style::Color::White
+            ratatui::style::Color::Rgb(255, 255, 255)
         }
     }
 }
@@ -124,40 +112,13 @@ mod tests {
     }
 
     #[test]
-    fn muted_tab_color_blends_toward_the_base() {
-        let color: TabColor = "#FF0000".parse().unwrap();
-        assert_eq!(
-            color.muted(ratatui::style::Color::Rgb(0, 0, 0)),
-            TabColor(115, 0, 0)
-        );
-        assert_eq!(
-            color.muted(ratatui::style::Color::Rgb(255, 255, 255)),
-            TabColor(255, 140, 140)
-        );
-        assert_eq!(
-            color.muted(ratatui::style::Color::Reset),
-            TabColor(115, 0, 0)
-        );
-    }
-
-    #[test]
     fn tab_color_text_uses_the_higher_contrast_of_black_and_white() {
         use ratatui::style::Color;
-        assert_eq!(
-            "#000000".parse::<TabColor>().unwrap().foreground(),
-            Color::White
-        );
-        assert_eq!(
-            "#FFFFFF".parse::<TabColor>().unwrap().foreground(),
-            Color::Black
-        );
-        assert_eq!(
-            "#FF0000".parse::<TabColor>().unwrap().foreground(),
-            Color::Black
-        );
-        assert_eq!(
-            "#007FFF".parse::<TabColor>().unwrap().foreground(),
-            Color::Black
-        );
+        const BLACK: Color = Color::Rgb(0, 0, 0);
+        const WHITE: Color = Color::Rgb(255, 255, 255);
+        assert_eq!("#000000".parse::<TabColor>().unwrap().foreground(), WHITE);
+        assert_eq!("#FFFFFF".parse::<TabColor>().unwrap().foreground(), BLACK);
+        assert_eq!("#FF0000".parse::<TabColor>().unwrap().foreground(), BLACK);
+        assert_eq!("#007FFF".parse::<TabColor>().unwrap().foreground(), BLACK);
     }
 }
