@@ -195,10 +195,15 @@ herdr tab create [--workspace <workspace_id>] [--cwd PATH] [--label TEXT] [--env
 herdr tab get <tab_id>
 herdr tab focus <tab_id>
 herdr tab rename <tab_id> <label>
+herdr tab color <tab_id>                       # read the current background
+herdr tab color <tab_id> --color '#007FFF'      # set a background
+herdr tab color <tab_id> --clear                # restore the theme background
 herdr tab close <tab_id>
 ```
 
 A tab is another terminal layout inside a workspace. Without `--workspace`, `tab create` uses the active workspace and fails if none exists. Its JSON response exposes `.result.tab.tab_id` and `.result.root_pane.pane_id`. Closing a workspace's last tab also closes the workspace, matching the TUI close-tab action. If `confirm_close` is enabled and closing the tab would also close a whole worktree group, `tab close` returns a `confirmation_required` error instead.
+
+Tab colors accept `#RRGGBB` and persist with the session. Right-click a tab and choose **Tab color…**, or press `prefix+shift+c` for the active tab, to select a preset, enter a custom hex value, or remove its color. Text contrast is automatic; the active tab has a white corner on its left edge, and colored active tabs are also bold and underlined. Canceling leaves the color unchanged. This changes only the tab background, not the sidebar or global accent. Older servers without the color methods do not support this action.
 
 With `ui.confirm_close` enabled, the TUI asks for confirmation before closing a workspace's last tab or its only pane from a keybinding or the tab/pane menu. Ordinary pane closes and CLI/API closes remain immediate.
 

@@ -74,6 +74,13 @@ mod tests {
         if let Some(value) = schema.get("const") {
             return value.clone();
         }
+        if let Some(value) = schema
+            .get("examples")
+            .and_then(serde_json::Value::as_array)
+            .and_then(|examples| examples.first())
+        {
+            return value.clone();
+        }
         if let Some(values) = schema.get("enum").and_then(serde_json::Value::as_array) {
             return values[0].clone();
         }
@@ -169,6 +176,7 @@ mod tests {
             "tab.create",
             "tab.focus",
             "tab.rename",
+            "tab.color.set",
             "tab.move",
             "tab.close",
             "layout.apply",

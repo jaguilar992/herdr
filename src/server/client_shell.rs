@@ -3,6 +3,28 @@ use ratatui::layout::Rect;
 use crate::app;
 use crate::protocol::{self, FrameData};
 
+pub(super) fn tab_colors(
+    app: &app::App,
+    boot_id: &str,
+    revision: u64,
+) -> protocol::endpoint::EndpointTabColors {
+    let mut colors = std::collections::BTreeMap::new();
+    for (ws_idx, workspace) in app.state.workspaces.iter().enumerate() {
+        for (tab_idx, tab) in workspace.tabs.iter().enumerate() {
+            if let Some(color) = tab.color {
+                if let Some(id) = app.public_tab_id(ws_idx, tab_idx) {
+                    colors.insert(id, color);
+                }
+            }
+        }
+    }
+    protocol::endpoint::EndpointTabColors {
+        boot_id: boot_id.into(),
+        revision,
+        colors,
+    }
+}
+
 #[cfg(test)]
 pub(super) fn snapshot(
     app: &app::App,
@@ -628,6 +650,29 @@ fn split_hit_rect(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tab_color_projection_includes_only_colored_tabs_and_clears_removed_colors() {
+        let (_tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        let mut app = app::App::new(
+            &crate::config::Config::default(),
+            app::AppPolicy::TEST,
+            None,
+            rx,
+            crate::api::EventHub::default(),
+        );
+        let mut workspace = crate::workspace::Workspace::test_new("colors");
+        workspace.test_add_tab(None);
+        app.state.workspaces = vec![workspace];
+        let color = "#123456".parse().unwrap();
+        app.state.workspaces[0].tabs[1].color = Some(color);
+        let id = app.public_tab_id(0, 1).unwrap();
+        let projection = tab_colors(&app, "boot", 5);
+        assert_eq!(projection.colors.len(), 1);
+        assert_eq!(projection.colors.get(&id), Some(&color));
+        app.state.workspaces[0].tabs[1].color = None;
+        assert!(tab_colors(&app, "boot", 6).colors.is_empty());
+    }
 
     #[tokio::test(flavor = "current_thread")]
     async fn snapshot_metadata_skips_scroll_reads_and_preserves_public_session_data() {

@@ -629,6 +629,11 @@ impl HeadlessServer {
                     .get(&client_id)
                     .and_then(|client| client.shell_location.clone());
                 let agent_view = self.app.state.agent_view_override.clone();
+                let mut tab_colors = crate::server::client_shell::tab_colors(
+                    &self.app,
+                    &self.client_shell_boot_id,
+                    0,
+                );
                 let Some(client) = self.clients.get_mut(&client_id) else {
                     continue;
                 };
@@ -645,7 +650,9 @@ impl HeadlessServer {
                     self.server_config_diagnostic_without_keybindings.clone()
                 };
                 candidate.revision = client.shell_projection_revision;
+                tab_colors.revision = candidate.revision;
                 if client.shell_snapshot.as_ref() != Some(&candidate)
+                    || client.shell_tab_colors.as_ref() != Some(&tab_colors)
                     || client.shell_agent_completions.as_ref() != Some(&completions)
                     || client.shell_agent_view != agent_view
                 {
@@ -653,6 +660,20 @@ impl HeadlessServer {
                         client.shell_projection_revision.saturating_add(1);
                     candidate.revision = client.shell_projection_revision;
                     completions.revision = candidate.revision;
+                    tab_colors.revision = candidate.revision;
+                    let colors_framed =
+                        match crate::protocol::endpoint::tab_colors_message(&tab_colors)
+                            .map_err(std::io::Error::other)
+                            .and_then(|message| {
+                                Self::frame_server_message(&message).map_err(std::io::Error::other)
+                            }) {
+                            Ok(message) => message,
+                            Err(err) => {
+                                warn!(client_id, err = %err, "failed to frame tab colors");
+                                broken_clients.push(client_id);
+                                continue;
+                            }
+                        };
                     let completion_framed =
                         match crate::protocol::endpoint::agent_completions_message(&completions)
                             .map_err(std::io::Error::other)
@@ -718,6 +739,7 @@ impl HeadlessServer {
                         continue;
                     };
                     if projection_framed.is_some_and(|framed| writer.control.send(framed).is_err())
+                        || writer.control.send(colors_framed).is_err()
                         || writer.control.send(completion_framed).is_err()
                         || writer.control.send(snapshot_framed).is_err()
                     {
@@ -726,6 +748,7 @@ impl HeadlessServer {
                     }
                     client.shell_snapshot = Some(candidate);
                     client.shell_agent_completions = Some(completions);
+                    client.shell_tab_colors = Some(tab_colors);
                     client.shell_agent_view = agent_view;
                 }
                 shell_projection_revision = client.shell_projection_revision;

@@ -145,6 +145,8 @@ operations::define_operations! {
     PluginPaneOpen(PluginPaneOpenParams) => "plugin.pane.open", true, false;
     PluginPaneFocus(PluginPaneFocusParams) => "plugin.pane.focus", true, false;
     PluginPaneClose(PluginPaneCloseParams) => "plugin.pane.close", true, false;
+    TabColorGet(TabTarget) => "tab.color.get", false, true;
+    TabColorSet(TabColorSetParams) => "tab.color.set", true, true;
 }
 
 #[cfg(test)]

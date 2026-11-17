@@ -5,6 +5,7 @@ use crate::protocol::{
     PaneSurfaceSplit, PaneSurfaceSplitDirection, SurfaceRect,
 };
 use crossterm::event::MouseEvent;
+mod tab_colors;
 mod text_editing;
 
 pub(super) fn snapshot() -> ClientShellSnapshot {

@@ -9,6 +9,7 @@ pub(crate) fn render_tab_bar(
     area: Rect,
     snapshot: &ClientShellSnapshot,
     config: &ClientShellConfig,
+    colors: Option<&std::collections::BTreeMap<String, crate::tab_color::TabColor>>,
     tab_scroll: &mut usize,
     reveal_focused_tab: &mut bool,
     tab_drag_insert_index: Option<usize>,
@@ -91,6 +92,7 @@ pub(crate) fn render_tab_bar(
 
     let mut first_visible = None;
     let mut last_visible = None;
+    let mut focused_corner = None;
     for (index, tab) in tabs.iter().enumerate().skip(*tab_scroll) {
         let name = tab_label(tab);
         let desired = desired_widths[index];
@@ -100,7 +102,16 @@ pub(crate) fn render_tab_bar(
             break;
         }
         let rect = Rect::new(x, area.y, width, 1);
-        let style = if tab.focused {
+        let style = if let Some(color) = colors.and_then(|colors| colors.get(&tab.tab_id)) {
+            let base = Style::default()
+                .fg(color.foreground())
+                .bg(color.background());
+            if tab.focused {
+                base.add_modifier(Modifier::BOLD | Modifier::UNDERLINED)
+            } else {
+                base
+            }
+        } else if tab.focused {
             let base = Style::default()
                 .fg(panel_contrast_fg(palette))
                 .bg(palette.accent);
@@ -115,7 +126,7 @@ pub(crate) fn render_tab_bar(
             Style::default().fg(palette.overlay0).bg(palette.surface0)
         };
         let padding = width.saturating_sub(display_width(&name));
-        let left = padding / 2;
+        let left = (padding / 2).max(u16::from(tab.focused));
         let text = format!(
             "{empty:left$}{name}{empty:right_padding$}",
             empty = "",
@@ -123,6 +134,9 @@ pub(crate) fn render_tab_bar(
             right_padding = padding.saturating_sub(left) as usize,
         );
         put_text(buffer, rect.x, rect.y, rect.width, &text, style);
+        if tab.focused {
+            focused_corner = Some((rect.x, style));
+        }
         hits.tabs.push((rect, tab.tab_id.clone()));
         first_visible.get_or_insert(index);
         last_visible = Some(index);
@@ -205,6 +219,17 @@ pub(crate) fn render_tab_bar(
             u16::from(ellipsis_x >= content.x && ellipsis_x < content.right()),
             "…",
             Style::default().fg(palette.overlay0),
+        );
+    }
+
+    if let Some((x, style)) = focused_corner {
+        put_text(
+            buffer,
+            x,
+            area.y,
+            1,
+            "◤",
+            style.fg(ratatui::style::Color::Rgb(255, 255, 255)),
         );
     }
 
