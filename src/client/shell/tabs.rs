@@ -1,7 +1,7 @@
 use super::*;
 
 const TAB_SCROLL_BUTTON_WIDTH: u16 = 3;
-pub(crate) const ACTIVE_TAB_MARKER: &str = "▌";
+const TAB_COLOR_STRIPE: &str = "▌";
 const MIN_TAB_STRIP_WIDTH: u16 =
     MIN_TAB_WIDTH + NEW_TAB_WIDTH + TAB_SCROLL_BUTTON_WIDTH.saturating_mul(2);
 
@@ -93,7 +93,6 @@ pub(crate) fn render_tab_bar(
 
     let mut first_visible = None;
     let mut last_visible = None;
-    let mut focused_marker = None;
     for (index, tab) in tabs.iter().enumerate().skip(*tab_scroll) {
         let name = tab_label(tab);
         let desired = desired_widths[index];
@@ -103,18 +102,14 @@ pub(crate) fn render_tab_bar(
             break;
         }
         let rect = Rect::new(x, area.y, width, 1);
-        let style = if let Some(color) = colors.and_then(|colors| colors.get(&tab.tab_id)) {
-            if tab.focused {
-                Style::default()
-                    .fg(color.foreground())
-                    .bg(color.background())
-                    .add_modifier(Modifier::BOLD)
-            } else {
-                let muted = color.muted(palette.surface0);
-                Style::default()
-                    .fg(muted.foreground())
-                    .bg(muted.background())
-            }
+        // Only the focused tab is filled, so it is unambiguous. Inactive colored
+        // tabs keep the neutral style and show their color as a left stripe.
+        let color = colors.and_then(|colors| colors.get(&tab.tab_id));
+        let style = if let (Some(color), true) = (color, tab.focused) {
+            Style::default()
+                .fg(color.foreground())
+                .bg(color.background())
+                .add_modifier(Modifier::BOLD)
         } else if tab.focused {
             let base = Style::default()
                 .fg(panel_contrast_fg(palette))
@@ -130,7 +125,7 @@ pub(crate) fn render_tab_bar(
             Style::default().fg(palette.overlay0).bg(palette.surface0)
         };
         let padding = width.saturating_sub(display_width(&name));
-        let left = (padding / 2).max(u16::from(tab.focused));
+        let left = padding / 2;
         let text = format!(
             "{empty:left$}{name}{empty:right_padding$}",
             empty = "",
@@ -138,8 +133,15 @@ pub(crate) fn render_tab_bar(
             right_padding = padding.saturating_sub(left) as usize,
         );
         put_text(buffer, rect.x, rect.y, rect.width, &text, style);
-        if tab.focused {
-            focused_marker = Some((rect.x, style));
+        if let (Some(color), false) = (color, tab.focused) {
+            put_text(
+                buffer,
+                rect.x,
+                rect.y,
+                1,
+                TAB_COLOR_STRIPE,
+                style.fg(color.background()),
+            );
         }
         hits.tabs.push((rect, tab.tab_id.clone()));
         first_visible.get_or_insert(index);
@@ -224,12 +226,6 @@ pub(crate) fn render_tab_bar(
             "…",
             Style::default().fg(palette.overlay0),
         );
-    }
-
-    if let Some((x, style)) = focused_marker {
-        // The marker inherits the tab's contrast text color so it stays visible
-        // on any tab background, light or dark.
-        put_text(buffer, x, area.y, 1, ACTIVE_TAB_MARKER, style);
     }
 
     if let Some(insert_index) = tab_drag_insert_index {

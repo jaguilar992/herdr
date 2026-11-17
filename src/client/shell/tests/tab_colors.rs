@@ -15,10 +15,12 @@ fn endpoint_requests(outcome: &ClientShellInput) -> Vec<&crate::api::schema::Req
 }
 
 #[test]
-fn active_tab_has_a_contrasting_left_marker_with_and_without_custom_color() {
+fn only_the_focused_tab_is_filled_with_and_without_custom_color() {
     let config = ClientShellConfig::from_config(&Config::default());
     let area = Rect::new(0, 0, 80, 1);
-    let colors = [("tab_1".into(), "#34699A".parse().unwrap())]
+    let blue: crate::tab_color::TabColor = "#34699A".parse().unwrap();
+    let red: crate::tab_color::TabColor = "#DD0531".parse().unwrap();
+    let colors = [("tab_1".into(), blue), ("tab_2".into(), red)]
         .into_iter()
         .collect();
     for colors in [None, Some(&colors)] {
@@ -44,54 +46,28 @@ fn active_tab_has_a_contrasting_left_marker_with_and_without_custom_color() {
                 None,
                 &mut hits,
             );
-            for (index, (rect, _)) in hits.tabs.iter().enumerate() {
-                let cell = &buffer[(rect.x, rect.y)];
+            for (index, (rect, tab_id)) in hits.tabs.iter().enumerate() {
+                let tab_color = colors.and_then(|colors| colors.get(tab_id)).copied();
+                let edge = &buffer[(rect.x, rect.y)];
+                let interior = &buffer[(rect.x + 1, rect.y)];
                 if index == focused {
-                    assert_eq!(cell.symbol(), "▌");
-                    assert_eq!(cell.fg, buffer[(rect.x + 1, rect.y)].fg);
-                    assert_eq!(cell.bg, buffer[(rect.x + 1, rect.y)].bg);
-                    assert_ne!(cell.fg, cell.bg);
+                    let fill = tab_color.map_or(config.palette.accent, |color| color.background());
+                    assert_eq!(edge.bg, fill);
+                    assert_eq!(interior.bg, fill);
+                    assert_eq!(edge.symbol(), " ");
                 } else {
-                    assert_ne!(cell.symbol(), "▌");
+                    assert_eq!(edge.bg, config.palette.surface0);
+                    assert_eq!(interior.bg, config.palette.surface0);
+                    match tab_color {
+                        Some(color) => {
+                            assert_eq!(edge.symbol(), "▌");
+                            assert_eq!(edge.fg, color.background());
+                        }
+                        None => assert_eq!(edge.symbol(), " "),
+                    }
                 }
             }
         }
-    }
-}
-
-#[test]
-fn active_tab_marker_remains_visible_when_tabs_scroll() {
-    for mouse_capture in [false, true] {
-        let mut config = ClientShellConfig::from_config(&Config::default());
-        config.mouse_capture = mouse_capture;
-        let mut snapshot = snapshot();
-        snapshot.tabs[0].label = "long-tab-label".into();
-        snapshot.tabs[0].focused = false;
-        for number in [2, 3] {
-            let mut tab = snapshot.tabs[0].clone();
-            tab.tab_id = format!("tab_{number}");
-            tab.number = number;
-            tab.focused = number == 2;
-            snapshot.tabs.push(tab);
-        }
-        let area = Rect::new(0, 0, 24, 1);
-        let mut buffer = Buffer::empty(area);
-        let mut hits = ShellHitMap::default();
-        render::render_tab_bar(
-            &mut buffer,
-            area,
-            &snapshot,
-            &config,
-            None,
-            &mut 1,
-            &mut false,
-            None,
-            &mut hits,
-        );
-        let (rect, tab_id) = &hits.tabs[0];
-        assert_eq!(tab_id, "tab_2");
-        assert_eq!(buffer[(rect.x, rect.y)].symbol(), "▌");
-        assert_ne!(buffer[(rect.x, rect.y)].fg, buffer[(rect.x, rect.y)].bg);
     }
 }
 
@@ -136,7 +112,7 @@ fn tab_color_render_preserves_legacy_styles_and_geometry() {
             colored[(x, 0)].bg,
             ratatui::style::Color::Rgb(255, 255, 255)
         );
-        assert_eq!(colored[(x, 0)].fg, ratatui::style::Color::Black);
+        assert_eq!(colored[(x, 0)].fg, ratatui::style::Color::Rgb(0, 0, 0));
         assert!(colored[(x, 0)].modifier.contains(Modifier::BOLD));
     }
     assert_eq!(legacy[(rect.x, 0)].bg, config.palette.accent);
@@ -156,7 +132,7 @@ fn tab_color_render_preserves_legacy_styles_and_geometry() {
 }
 
 #[test]
-fn tab_color_inactive_tabs_are_muted_and_independent_of_label() {
+fn tab_color_inactive_tabs_stay_neutral_with_a_color_stripe() {
     let mut projected = snapshot();
     projected.tabs[0].focused = false;
     projected.tabs[0].custom_label = true;
@@ -178,10 +154,14 @@ fn tab_color_inactive_tabs_are_muted_and_independent_of_label() {
             None,
             &mut hits,
         );
-        let cell = &buffer[(hits.tabs[0].0.x, 0)];
-        let muted = color.muted(config.palette.surface0);
-        assert_eq!(cell.bg, muted.background());
-        assert_eq!(cell.fg, muted.foreground());
+        let rect = hits.tabs[0].0;
+        let stripe = &buffer[(rect.x, 0)];
+        assert_eq!(stripe.symbol(), "▌");
+        assert_eq!(stripe.fg, color.background());
+        assert_eq!(stripe.bg, config.palette.surface0);
+        let cell = &buffer[(rect.x + 1, 0)];
+        assert_eq!(cell.bg, config.palette.surface0);
+        assert_eq!(cell.fg, config.palette.overlay1);
         assert!(!cell
             .modifier
             .intersects(Modifier::BOLD | Modifier::UNDERLINED));
