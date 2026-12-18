@@ -1,6 +1,7 @@
 #[derive(Clone, Copy)]
 pub(crate) enum ConfigEdit<'a> {
     Theme(&'a str),
+    FollowSystemTheme,
     StatusIndicators(super::StatusIndicatorStyle),
     Sound(bool),
     ToastDelivery(super::ToastDelivery),
@@ -9,7 +10,7 @@ pub(crate) enum ConfigEdit<'a> {
 impl ConfigEdit<'_> {
     pub(crate) fn description(self) -> &'static str {
         match self {
-            Self::Theme(_) => "theme",
+            Self::Theme(_) | Self::FollowSystemTheme => "theme",
             Self::StatusIndicators(_) => "status indicators",
             Self::Sound(_) => "sound setting",
             Self::ToastDelivery(_) => "toast setting",
@@ -22,6 +23,10 @@ impl ConfigEdit<'_> {
                 let content =
                     super::upsert_section_value(content, "theme", "name", &format!("\"{name}\""));
                 super::upsert_section_bool(&content, "theme", "auto_switch", false)
+            }
+            Self::FollowSystemTheme => {
+                let content = super::upsert_section_bool(content, "theme", "auto_switch", true);
+                super::upsert_section_value(&content, "theme", "auto_switch_source", "\"system\"")
             }
             Self::StatusIndicators(style) => super::upsert_section_value(
                 content,
@@ -77,6 +82,41 @@ pub(crate) fn write_edit(edit: ConfigEdit<'_>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn follow_system_and_fixed_theme_edits_preserve_appearance_palettes() {
+        use crate::config::{Config, ThemeAutoSwitchSource};
+
+        let original = r##"
+[theme]
+name = "tokyo-night"
+auto_switch_source = "terminal"
+light_name = "gruvbox-light"
+dark_name = "nord"
+
+[theme.custom.light]
+accent = "#123456"
+"##;
+        let automatic = ConfigEdit::FollowSystemTheme.apply(original);
+        let config: Config = toml::from_str(&automatic).unwrap();
+        assert!(config.theme.auto_switch);
+        assert_eq!(
+            config.theme.auto_switch_source,
+            ThemeAutoSwitchSource::System
+        );
+        assert_eq!(config.theme.name.as_deref(), Some("tokyo-night"));
+        assert_eq!(config.theme.light_name.as_deref(), Some("gruvbox-light"));
+        assert_eq!(config.theme.dark_name.as_deref(), Some("nord"));
+        assert!(automatic.contains("[theme.custom.light]\naccent = \"#123456\""));
+
+        let fixed = ConfigEdit::Theme("dracula").apply(&automatic);
+        let config: Config = toml::from_str(&fixed).unwrap();
+        assert!(!config.theme.auto_switch);
+        assert_eq!(config.theme.name.as_deref(), Some("dracula"));
+        assert_eq!(config.theme.light_name.as_deref(), Some("gruvbox-light"));
+        assert_eq!(config.theme.dark_name.as_deref(), Some("nord"));
+        assert!(fixed.contains("[theme.custom.light]\naccent = \"#123456\""));
+    }
 
     #[test]
     fn update_file_at_does_not_move_a_leading_bom_into_the_file() {
