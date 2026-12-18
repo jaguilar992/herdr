@@ -21,7 +21,21 @@ pub(crate) struct ClientShellEndpoint {
     pub(crate) agent_view_projection: Option<ClientEndpointAgentViewProjection>,
     pending_agent_view_projection: Option<ClientEndpointAgentViewProjection>,
     pub(crate) agent_view_projection_supported: bool,
+    pub(super) tab_color_projection: Option<(u64, crate::protocol::endpoint::EndpointTabColors)>,
     pub(crate) methods: Option<HashSet<String>>,
+}
+
+impl ClientShellEndpoint {
+    pub(super) fn tab_colors(
+        &self,
+        snapshot: &ClientShellSnapshot,
+    ) -> Option<&std::collections::BTreeMap<String, crate::tab_color::TabColor>> {
+        let (generation, projection) = self.tab_color_projection.as_ref()?;
+        (self.snapshot_generation == Some(*generation)
+            && projection.boot_id == snapshot.boot_id
+            && projection.revision == snapshot.revision)
+            .then_some(&projection.colors)
+    }
 }
 
 pub(super) struct MachineHit {
@@ -87,6 +101,8 @@ impl ClientShellState {
                     .and_then(|endpoint| endpoint.pending_agent_view_projection.clone()),
                 agent_view_projection_supported: previous
                     .is_some_and(|endpoint| endpoint.agent_view_projection_supported),
+                tab_color_projection: previous
+                    .and_then(|endpoint| endpoint.tab_color_projection.clone()),
                 methods: previous.and_then(|endpoint| endpoint.methods.clone()),
             });
         }
@@ -127,6 +143,7 @@ impl ClientShellState {
             endpoint.status = ClientEndpointStatus::Disabled;
             endpoint.snapshot = None;
             endpoint.snapshot_generation = None;
+            endpoint.tab_color_projection = None;
             endpoint.methods = None;
             endpoint.agent_recency.clear();
             endpoint.agent_presentation = Default::default();
@@ -320,6 +337,35 @@ impl ClientShellState {
             .snapshot
             .as_deref()
             .map(|snapshot| (snapshot.boot_id.as_str(), snapshot.revision))
+    }
+
+    pub(crate) fn set_endpoint_tab_colors(
+        &mut self,
+        endpoint_id: &ClientEndpointId,
+        generation: u64,
+        projection: crate::protocol::endpoint::EndpointTabColors,
+    ) {
+        if let Some(endpoint) = self
+            .endpoints
+            .iter_mut()
+            .find(|endpoint| &endpoint.endpoint_id == endpoint_id)
+        {
+            if endpoint
+                .snapshot_generation
+                .is_some_and(|current| current > generation)
+                || endpoint.tab_color_projection.as_ref().is_some_and(
+                    |(current_generation, current)| {
+                        *current_generation > generation
+                            || (*current_generation == generation
+                                && current.boot_id == projection.boot_id
+                                && current.revision > projection.revision)
+                    },
+                )
+            {
+                return;
+            }
+            endpoint.tab_color_projection = Some((generation, projection));
+        }
     }
 
     pub(crate) fn set_endpoint_agent_completions(
@@ -738,6 +784,7 @@ pub(super) fn local_endpoint() -> ClientShellEndpoint {
         snapshot_generation: None,
         agent_recency: HashMap::new(),
         agent_presentation: Default::default(),
+        tab_color_projection: None,
         agent_view_projection: None,
         pending_agent_view_projection: None,
         agent_view_projection_supported: false,

@@ -1,6 +1,7 @@
 use super::*;
 
 const TAB_SCROLL_BUTTON_WIDTH: u16 = 3;
+const TAB_COLOR_STRIPE: &str = "▌";
 const MIN_TAB_STRIP_WIDTH: u16 =
     MIN_TAB_WIDTH + NEW_TAB_WIDTH + TAB_SCROLL_BUTTON_WIDTH.saturating_mul(2);
 
@@ -9,6 +10,7 @@ pub(crate) fn render_tab_bar(
     area: Rect,
     snapshot: &ClientShellSnapshot,
     config: &ClientShellConfig,
+    colors: Option<&std::collections::BTreeMap<String, crate::tab_color::TabColor>>,
     tab_scroll: &mut usize,
     reveal_focused_tab: &mut bool,
     tab_drag_insert_index: Option<usize>,
@@ -100,7 +102,15 @@ pub(crate) fn render_tab_bar(
             break;
         }
         let rect = Rect::new(x, area.y, width, 1);
-        let style = if tab.focused {
+        // Only the focused tab is filled, so it is unambiguous. Inactive colored
+        // tabs keep the neutral style and show their color as a left stripe.
+        let color = colors.and_then(|colors| colors.get(&tab.tab_id));
+        let style = if let (Some(color), true) = (color, tab.focused) {
+            Style::default()
+                .fg(color.foreground())
+                .bg(color.background())
+                .add_modifier(Modifier::BOLD)
+        } else if tab.focused {
             let base = Style::default()
                 .fg(palette.accent_foreground())
                 .bg(palette.accent);
@@ -123,6 +133,16 @@ pub(crate) fn render_tab_bar(
             right_padding = padding.saturating_sub(left) as usize,
         );
         put_text(buffer, rect.x, rect.y, rect.width, &text, style);
+        if let (Some(color), false) = (color, tab.focused) {
+            put_text(
+                buffer,
+                rect.x,
+                rect.y,
+                1,
+                TAB_COLOR_STRIPE,
+                style.fg(color.background()),
+            );
+        }
         hits.tabs.push((rect, tab.tab_id.clone()));
         first_visible.get_or_insert(index);
         last_visible = Some(index);

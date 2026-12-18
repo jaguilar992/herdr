@@ -138,6 +138,16 @@ impl ClientShellState {
                     outcome.repaint = true;
                     return;
                 }
+                if action == crate::input::KeybindAction::TabColor {
+                    if let Some(tab_id) = self
+                        .snapshot
+                        .as_deref()
+                        .and_then(|snapshot| snapshot.focused_tab_id.clone())
+                    {
+                        self.request_tab_color_overlay(tab_id, outcome);
+                    }
+                    return;
+                }
                 if action == crate::input::KeybindAction::RenameTab {
                     self.open_rename_tab_overlay();
                     outcome.repaint = true;

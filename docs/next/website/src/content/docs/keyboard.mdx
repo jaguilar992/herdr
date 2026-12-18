@@ -48,6 +48,7 @@ Tabs:
 | Next / previous tab | `prefix+n` / `prefix+p` |
 | Jump to tab 1–9 | `prefix+1..9` |
 | Rename tab | `prefix+shift+t` |
+| Tab background color | `prefix+shift+c` |
 | Close tab | `prefix+shift+x` |
 
 Workspaces and session:
@@ -102,6 +103,8 @@ Every binding is configurable, including the prefix itself:
 [keys]
 prefix = "ctrl+a"
 ```
+
+To choose a background for the active tab without a mouse, press `ctrl+b`, release it, then press `shift+c`. The picker offers presets, **Custom hex…**, and **Remove color**. This action is configurable with `keys.tab_color`; lowercase `prefix+c` still creates a tab.
 
 ## Going prefix-free
 

@@ -31,6 +31,22 @@ pub const AGENT_VIEW_PROJECTION_CAPABILITY: &str = "agent_view_projection";
 pub const AGENT_VIEW_PROJECTION_KIND: &str = "endpoint.agent-view.v1";
 pub const AGENT_COMPLETIONS_CAPABILITY: &str = "agent_completions";
 pub const AGENT_COMPLETIONS_KIND: &str = "endpoint.agent-completions.v1";
+pub const TAB_COLORS_KIND: &str = "endpoint.tab-colors.v1";
+
+/// Optional metadata companion; the published snapshot codec remains unchanged.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EndpointTabColors {
+    pub boot_id: String,
+    pub revision: u64,
+    pub colors: std::collections::BTreeMap<String, crate::tab_color::TabColor>,
+}
+
+pub fn tab_colors_message(projection: &EndpointTabColors) -> serde_json::Result<ServerMessage> {
+    Ok(ServerMessage::EndpointControl {
+        kind: TAB_COLORS_KIND.into(),
+        data: serde_json::to_string(projection)?,
+    })
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EndpointAgentCompletions {

@@ -87,6 +87,8 @@ struct LegacyWorkspaceSnapshot {
 pub struct TabSnapshot {
     #[serde(default)]
     pub custom_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<crate::tab_color::TabColor>,
     pub layout: LayoutSnapshot,
     pub panes: HashMap<u32, PaneSnapshot>,
     pub zoomed: bool,
@@ -157,6 +159,7 @@ impl From<LegacyWorkspaceSnapshot> for WorkspaceSnapshot {
         let identity_cwd = legacy_identity_cwd(&snap);
         let tab = TabSnapshot {
             custom_name: None,
+            color: None,
             layout: snap.layout,
             panes: snap.panes,
             zoomed: snap.zoomed,
@@ -393,6 +396,7 @@ fn capture_tab(
     }
     TabSnapshot {
         custom_name: tab.custom_name.clone(),
+        color: tab.color,
         layout: capture_node(tab.layout.root()),
         panes,
         zoomed: tab.zoomed,
@@ -539,6 +543,26 @@ mod tests {
             }
             other => panic!("unknown session fixture: {other}"),
         }
+    }
+
+    #[test]
+    fn tab_color_snapshot_roundtrip_and_legacy_default() {
+        let mut state = state_with_workspaces(&["colors"]);
+        let color = "#aB12ef".parse().unwrap();
+        state.workspaces[0].tabs[0].color = Some(color);
+        let encoded = serde_json::to_string(&capture_from_state(&state)).unwrap();
+        let restored = parse_snapshot(&encoded).unwrap();
+        assert_eq!(restored.workspaces[0].tabs[0].color, Some(color));
+        let mut legacy: serde_json::Value = serde_json::from_str(&encoded).unwrap();
+        legacy["workspaces"][0]["tabs"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("color");
+        let restored = parse_snapshot(&legacy.to_string()).unwrap();
+        assert_eq!(restored.workspaces[0].tabs[0].color, None);
+        state.workspaces[0].tabs[0].color = None;
+        let encoded = serde_json::to_string(&capture_from_state(&state)).unwrap();
+        assert!(!encoded.contains("\"color\""));
     }
 
     fn test_session_path(name: &str) -> String {
@@ -734,6 +758,7 @@ mod tests {
                 next_public_tab_number: 2,
                 tabs: vec![TabSnapshot {
                     custom_name: Some("api".to_string()),
+                    color: None,
                     layout: LayoutSnapshot::Split {
                         direction: DirectionSnapshot::Horizontal,
                         ratio: 0.5,
@@ -1435,6 +1460,7 @@ mod tests {
                 next_public_tab_number: 0,
                 tabs: vec![TabSnapshot {
                     custom_name: None,
+                    color: None,
                     layout: LayoutSnapshot::Split {
                         direction: DirectionSnapshot::Horizontal,
                         ratio: 0.5,
