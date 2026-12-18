@@ -16,34 +16,6 @@ pub(super) fn merged_config_diagnostic(
 }
 
 impl ClientShellState {
-    pub(super) fn refresh_host_palette(&mut self) -> bool {
-        let effective = crate::app::client_palette_for_appearance(
-            &self.config.theme_runtime,
-            self.host_appearance,
-            &self.host_theme,
-        );
-        let preview = if let Some(ClientShellOverlay::Settings(settings)) = self.overlay.as_mut() {
-            settings
-                .original_theme_name
-                .clone_from(&self.config.theme_runtime.manual_name);
-            settings.original_palette = effective.clone();
-            settings.theme_preview.as_deref()
-        } else {
-            None
-        };
-        let palette = if let Some(name) = preview {
-            self.config.theme_name = name.to_owned();
-            crate::app::client_palette_for_theme(&self.config.theme_runtime, name, &self.host_theme)
-        } else {
-            effective
-        };
-        if self.config.palette == palette {
-            return false;
-        }
-        self.config.palette = palette;
-        true
-    }
-
     pub(super) fn set_local_config_diagnostic(&mut self, diagnostic: Option<String>) {
         self.local_config_diagnostic = diagnostic;
         self.config_diagnostic = merged_config_diagnostic(
@@ -105,7 +77,8 @@ impl ClientShellState {
                     &loaded.diagnostics,
                     &loaded.invalid_sections,
                 );
-                self.refresh_host_palette();
+                self.refresh_theme_palette();
+                self.poll_system_appearance(std::time::Instant::now());
                 if !self.sidebar_width_manual {
                     self.sidebar_width = self.config.sidebar_width;
                 }
@@ -156,6 +129,7 @@ impl ClientShellConfig {
             clipboard_toast_enabled: config.ui.toast.clipboard.enabled,
             clipboard_toast_position: config.ui.toast.clipboard.position,
             theme_name: theme_runtime.manual_name.clone(),
+            theme_auto_switch_source: config.theme.auto_switch_source,
             theme_runtime,
             palette: crate::app::client_palette_from_config(config),
             keybinds: config
@@ -394,6 +368,7 @@ impl ClientShellConfig {
 
         if !invalid_section("theme") {
             self.theme_runtime = crate::app::client_theme_runtime_from_config(config);
+            self.theme_auto_switch_source = config.theme.auto_switch_source;
             self.theme_name = self.theme_runtime.manual_name.clone();
             self.palette = crate::app::client_palette_from_config(config);
         }
