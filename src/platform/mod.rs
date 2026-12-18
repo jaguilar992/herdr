@@ -584,6 +584,13 @@ mod macos;
 #[cfg(target_os = "macos")]
 pub use macos::*;
 
+pub(crate) const SYSTEM_APPEARANCE_SUPPORTED: bool = cfg!(target_os = "macos");
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn read_system_appearance() -> Option<crate::terminal_theme::HostAppearance> {
+    None
+}
+
 #[cfg(target_os = "windows")]
 mod windows;
 #[cfg(target_os = "windows")]

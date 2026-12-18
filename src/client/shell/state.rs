@@ -33,6 +33,7 @@ pub(crate) struct ClientShellConfig {
     pub(super) clipboard_toast_enabled: bool,
     pub(super) clipboard_toast_position: crate::config::ToastClipboardPosition,
     pub(super) theme_name: String,
+    pub(super) theme_auto_switch_source: crate::config::ThemeAutoSwitchSource,
     pub(super) theme_runtime: crate::app::state::ThemeRuntimeConfig,
     pub(super) palette: Palette,
     pub(super) keybinds: LiveKeybindConfig,
@@ -417,8 +418,8 @@ impl ClientSettingsSection {
 pub(super) struct ClientSettingsOverlay {
     pub(super) section: ClientSettingsSection,
     pub(super) selected: usize,
-    pub(super) original_theme_name: String,
-    pub(super) original_palette: Palette,
+    pub(super) saved_theme: super::theme::ThemeChoice,
+    pub(super) preview_theme: Option<super::theme::ThemeChoice>,
     pub(super) integrations: Vec<crate::api::schema::IntegrationInfo>,
     pub(super) integration_messages: Vec<String>,
     pub(super) loading_integrations: bool,
@@ -959,6 +960,8 @@ pub(crate) struct ClientShellState {
     pub(super) pending_input_source_changes: Vec<bool>,
     pub(super) host_appearance: Option<crate::terminal_theme::HostAppearance>,
     pub(super) host_appearance_explicit: bool,
+    pub(super) system_appearance: Option<crate::terminal_theme::HostAppearance>,
+    pub(super) next_system_appearance_check: Option<std::time::Instant>,
     pub(super) host_background: Option<crate::terminal_theme::RgbColor>,
     pub(super) local_config_diagnostic: Option<String>,
     pub(super) config_diagnostic: Option<String>,
@@ -1035,7 +1038,7 @@ impl ClientShellState {
                 .or_default()
                 .extend(saved.collapsed_groups);
         }
-        Self {
+        let mut state = Self {
             machine_diagnostics: Default::default(),
             config,
             snapshot: None,
@@ -1127,13 +1130,17 @@ impl ClientShellState {
             pending_input_source_changes: Vec::new(),
             host_appearance: None,
             host_appearance_explicit: false,
+            system_appearance: None,
+            next_system_appearance_check: None,
             host_background: None,
             config_diagnostic: local_config_diagnostic.clone(),
             local_config_diagnostic,
             endpoint_error: None,
             endpoint_error_deadline: None,
             dismissed_product_announcement: None,
-        }
+        };
+        state.poll_system_appearance(std::time::Instant::now());
+        state
     }
 
     pub(super) fn resume_mobile_switcher_if_ready(&mut self) -> bool {

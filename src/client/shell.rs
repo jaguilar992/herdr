@@ -35,6 +35,7 @@ mod state;
 mod surface_patch;
 mod tab_colors;
 mod text_editor;
+mod theme;
 mod word_selection;
 mod worktrees;
 use text_editor::TextEditor;

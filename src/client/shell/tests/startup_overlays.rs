@@ -1151,6 +1151,23 @@ fn current_release_notes_use_whats_new_without_attention_badge() {
     assert!(text.contains("what's new"));
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn macos_appearance_is_available_in_theme_settings() {
+    let mut state = ClientShellState::new(ClientShellConfig::from_config(&Config::default()));
+    state.set_snapshot(Box::new(snapshot()));
+    state.set_pane_surface(surface());
+    state.open_settings_overlay();
+    let text = state
+        .compose(106, 30)
+        .expect("settings frame")
+        .cells
+        .iter()
+        .map(|cell| cell.symbol.as_str())
+        .collect::<String>();
+    assert!(text.contains("follow macOS"));
+}
+
 #[test]
 fn client_settings_preview_restore_and_endpoint_integrations_are_owned_by_overlay() {
     let mut state = ClientShellState::new(ClientShellConfig::from_config(&Config::default()));

@@ -81,6 +81,7 @@ const DEFAULT_CONFIG: &str = r##"# herdr configuration
 # Follow host terminal light/dark appearance and switch Herdr UI themes.
 # Existing manual behavior is unchanged unless this is true.
 # auto_switch = false
+# auto_switch_source = "terminal" # use "system" to follow macOS appearance
 # dark_name = "catppuccin"
 # light_name = "catppuccin-latte"
 

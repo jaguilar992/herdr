@@ -77,12 +77,8 @@ impl ClientShellState {
                     &loaded.diagnostics,
                     &loaded.invalid_sections,
                 );
-                if let Some(appearance) = self.host_appearance {
-                    self.config.palette = crate::app::client_palette_for_appearance(
-                        &self.config.theme_runtime,
-                        appearance,
-                    );
-                }
+                self.refresh_theme_palette();
+                self.poll_system_appearance(std::time::Instant::now());
                 if !self.sidebar_width_manual {
                     self.sidebar_width = self.config.sidebar_width;
                 }
@@ -133,6 +129,7 @@ impl ClientShellConfig {
             clipboard_toast_enabled: config.ui.toast.clipboard.enabled,
             clipboard_toast_position: config.ui.toast.clipboard.position,
             theme_name: theme_runtime.manual_name.clone(),
+            theme_auto_switch_source: config.theme.auto_switch_source,
             theme_runtime,
             palette: crate::app::client_palette_from_config(config),
             keybinds: config
@@ -371,6 +368,7 @@ impl ClientShellConfig {
 
         if !invalid_section("theme") {
             self.theme_runtime = crate::app::client_theme_runtime_from_config(config);
+            self.theme_auto_switch_source = config.theme.auto_switch_source;
             self.theme_name = self.theme_runtime.manual_name.clone();
             self.palette = crate::app::client_palette_from_config(config);
         }

@@ -269,7 +269,9 @@ light_name = "catppuccin-latte"
 dark_name = "catppuccin"
 ```
 
-`auto_switch` defaults to `false`, so existing theme configs keep manual behavior. If `light_name` or `dark_name` is omitted, Herdr uses the matching built-in sibling for the configured `name` when one exists, such as `tokyo-night`/`tokyo-night-day` or `gruvbox`/`gruvbox-light`. Manual theme selection in Settings disables `auto_switch`.
+On macOS, choose **follow macOS** in **Settings → Theme** to follow System Settings → Appearance instead, even if your terminal uses a fixed palette. This saves `auto_switch = true` and `auto_switch_source = "system"` under `[theme]`. It follows the Mac running the Herdr client, including when connected to a remote machine, and does not change colors inside terminal applications. On other platforms, `"system"` falls back to terminal appearance.
+
+`auto_switch` defaults to `false`, so existing theme configs keep manual behavior. When enabled, `auto_switch_source` defaults to `"terminal"`. If `light_name` or `dark_name` is omitted, Herdr uses the matching built-in sibling for the configured `name` when one exists, such as `tokyo-night`/`tokyo-night-day` or `gruvbox`/`gruvbox-light`. Manual theme selection in Settings disables `auto_switch`.
 
 You can override individual colors:
 
