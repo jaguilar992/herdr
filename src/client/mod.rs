@@ -460,6 +460,7 @@ async fn run_client_loop(
         endpoint_mouse_capture_requested: false,
         endpoint_sgr_pixels_requested: false,
         host_theme_updates: Vec::new(),
+        sent_system_appearance: None,
         direct_mouse_capture_preference: attach_escape.is_some() && config.mouse_capture_active,
         shell_mouse_capture_preference: config.mouse_capture_active,
         direct_keyboard_protocol: crate::terminal_modes::DirectHostKeyboardState::default(),
@@ -2374,6 +2375,9 @@ async fn run_client_loop(
                         &mut scheduled_activation,
                     )? {
                         return Ok(());
+                    }
+                    if pending_activation.is_none() {
+                        state.sync_system_appearance(&mut write_stream);
                     }
                 }
             }

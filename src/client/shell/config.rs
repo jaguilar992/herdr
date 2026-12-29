@@ -129,7 +129,6 @@ impl ClientShellConfig {
             clipboard_toast_enabled: config.ui.toast.clipboard.enabled,
             clipboard_toast_position: config.ui.toast.clipboard.position,
             theme_name: theme_runtime.manual_name.clone(),
-            theme_auto_switch_source: config.theme.auto_switch_source,
             theme_runtime,
             palette: crate::app::client_palette_from_config(config),
             keybinds: config
@@ -368,7 +367,6 @@ impl ClientShellConfig {
 
         if !invalid_section("theme") {
             self.theme_runtime = crate::app::client_theme_runtime_from_config(config);
-            self.theme_auto_switch_source = config.theme.auto_switch_source;
             self.theme_name = self.theme_runtime.manual_name.clone();
             self.palette = crate::app::client_palette_from_config(config);
         }

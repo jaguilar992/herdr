@@ -1,5 +1,4 @@
 use super::*;
-use crate::config::ThemeAutoSwitchSource;
 use crate::terminal_theme::HostAppearance;
 use std::time::{Duration, Instant};
 
@@ -26,8 +25,11 @@ impl ThemeChoice {
 
 impl ClientShellState {
     fn follows_system_theme(&self) -> bool {
-        let runtime = &self.config.theme_runtime;
-        runtime.auto_switch && self.config.theme_auto_switch_source == ThemeAutoSwitchSource::System
+        self.config.theme_runtime.follows_system()
+    }
+
+    pub(crate) fn system_appearance(&self) -> Option<HostAppearance> {
+        self.system_appearance
     }
 
     pub(super) fn configured_theme_choice(&self) -> ThemeChoice {
@@ -67,11 +69,7 @@ impl ClientShellState {
                 runtime.manual_name.clone(),
             ),
             None => {
-                let appearance = if self.follows_system_theme() {
-                    self.system_appearance.or(self.host_appearance)
-                } else {
-                    self.host_appearance
-                };
+                let appearance = runtime.appearance(self.system_appearance, self.host_appearance);
                 (
                     crate::app::resolve_effective_theme(runtime, appearance, Some(host)).0,
                     runtime.manual_name.clone(),
@@ -86,7 +84,7 @@ impl ClientShellState {
         true
     }
 
-    fn set_system_appearance(&mut self, appearance: Option<HostAppearance>) -> bool {
+    pub(crate) fn set_system_appearance(&mut self, appearance: Option<HostAppearance>) -> bool {
         if self.system_appearance == appearance {
             return false;
         }
@@ -104,7 +102,8 @@ impl ClientShellState {
                 && self.previewed_theme() != Some(ThemeChoice::FollowSystem))
         {
             self.next_system_appearance_check = None;
-            return false;
+            // Drop the last reading so neither this client nor the server keeps a stale one.
+            return self.set_system_appearance(None);
         }
         if self
             .next_system_appearance_check
@@ -120,6 +119,7 @@ impl ClientShellState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::ThemeAutoSwitchSource;
     use crate::raw_input::RawInputEvent;
 
     fn system_theme_config() -> Config {

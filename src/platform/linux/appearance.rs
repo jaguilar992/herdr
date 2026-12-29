@@ -2,6 +2,7 @@ use std::sync::{
     atomic::{AtomicU8, Ordering},
     Once,
 };
+use std::time::Duration;
 
 use futures_util::StreamExt;
 use zbus::zvariant::Value;
@@ -10,6 +11,8 @@ use crate::terminal_theme::HostAppearance;
 
 const NAMESPACE: &str = "org.freedesktop.appearance";
 const KEY: &str = "color-scheme";
+/// Wait between portal attempts, for sessions where it starts late or restarts.
+const RETRY: Duration = Duration::from_secs(30);
 const UNKNOWN: u8 = 0;
 const DARK: u8 = 1;
 const LIGHT: u8 = 2;
@@ -46,10 +49,13 @@ fn watch() {
             return;
         }
     };
-    if let Err(err) = runtime.block_on(watch_portal()) {
-        tracing::debug!(err = %err, "system appearance portal unavailable");
+    loop {
+        if let Err(err) = runtime.block_on(watch_portal()) {
+            tracing::debug!(err = %err, "system appearance portal unavailable");
+        }
+        APPEARANCE.store(UNKNOWN, Ordering::Release);
+        std::thread::sleep(RETRY);
     }
-    APPEARANCE.store(UNKNOWN, Ordering::Release);
 }
 
 async fn watch_portal() -> zbus::Result<()> {

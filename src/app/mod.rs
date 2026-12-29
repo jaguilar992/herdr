@@ -279,6 +279,7 @@ fn theme_runtime_config(
         dark_name: config.theme.dark_name.clone().unwrap_or(default_dark),
         light_name: config.theme.light_name.clone().unwrap_or(default_light),
         auto_switch: config.theme.auto_switch,
+        auto_switch_source: config.theme.auto_switch_source,
         custom: config.theme.custom.clone(),
         legacy_accent: (use_legacy_ui_accent
             && config.ui.accent != "cyan"
@@ -580,6 +581,7 @@ impl App {
             theme_name,
             theme_runtime,
             host_terminal_appearance: None,
+            system_appearance: None,
             host_terminal_appearance_explicit: false,
             integration_recommendations: crate::integration::integration_recommendations(),
             agent_manifest_summaries,
