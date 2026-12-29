@@ -13,10 +13,12 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+mod appearance;
 mod clipboard_image;
 mod config_backup;
 mod notifications;
 mod power;
+pub(crate) use appearance::read_system_appearance;
 pub(crate) use notifications::{
     foreground_desktop_notification_host, maybe_activate_desktop_notification,
     show_actionable_desktop_notification, show_desktop_notification,

@@ -131,8 +131,7 @@ pub(super) fn render_settings_overlay(
         ClientSettingsSection::Theme => {
             let visible = usize::from(content.height);
             let scroll = settings.selected.saturating_sub(visible.saturating_sub(1));
-            for (visible_index, (index, name)) in crate::config::THEME_NAMES
-                .iter()
+            for (visible_index, (index, choice)) in super::super::theme::ThemeChoice::all()
                 .enumerate()
                 .skip(scroll)
                 .take(visible)
@@ -147,12 +146,9 @@ pub(super) fn render_settings_overlay(
                 draw_choice(
                     buffer,
                     rect,
-                    name,
+                    choice.label(),
                     index == settings.selected,
-                    super::super::settings::normalized_theme_name(name)
-                        == super::super::settings::normalized_theme_name(
-                            &settings.original_theme_name,
-                        ),
+                    choice == settings.saved_theme,
                     palette,
                 );
                 choice_hits.push((rect, index));

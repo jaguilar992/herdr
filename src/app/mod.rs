@@ -279,6 +279,7 @@ fn theme_runtime_config(
         dark_name: config.theme.dark_name.clone().unwrap_or(default_dark),
         light_name: config.theme.light_name.clone().unwrap_or(default_light),
         auto_switch: config.theme.auto_switch,
+        auto_switch_source: config.theme.auto_switch_source,
         custom: config.theme.custom.clone(),
         legacy_accent: (use_legacy_ui_accent
             && config.ui.accent != "cyan"
@@ -327,32 +328,40 @@ fn resolve_palette_for_theme_name(
     palette
 }
 
-fn resolve_effective_theme(
+pub(crate) fn resolve_effective_theme(
     runtime: &state::ThemeRuntimeConfig,
     appearance: Option<crate::terminal_theme::HostAppearance>,
     host: Option<&crate::terminal_theme::TerminalTheme>,
 ) -> (state::Palette, String) {
-    let (name, fallback, mode_custom) = if runtime.auto_switch {
-        match appearance.unwrap_or(crate::terminal_theme::HostAppearance::Dark) {
-            crate::terminal_theme::HostAppearance::Dark => (
-                &runtime.dark_name,
-                "catppuccin",
-                runtime
-                    .custom
-                    .as_ref()
-                    .and_then(|custom| custom.dark.as_ref()),
-            ),
-            crate::terminal_theme::HostAppearance::Light => (
-                &runtime.light_name,
-                "catppuccin-latte",
-                runtime
-                    .custom
-                    .as_ref()
-                    .and_then(|custom| custom.light.as_ref()),
-            ),
-        }
+    if runtime.auto_switch {
+        theme_for_appearance(runtime, appearance, host)
     } else {
-        (&runtime.manual_name, "catppuccin", None)
+        (
+            resolve_palette_for_theme_name(&runtime.manual_name, "catppuccin", runtime, None, host),
+            runtime.manual_name.clone(),
+        )
+    }
+}
+
+pub(crate) fn theme_for_appearance(
+    runtime: &state::ThemeRuntimeConfig,
+    appearance: Option<crate::terminal_theme::HostAppearance>,
+    host: Option<&crate::terminal_theme::TerminalTheme>,
+) -> (state::Palette, String) {
+    use crate::terminal_theme::HostAppearance;
+
+    let custom = runtime.custom.as_ref();
+    let (name, fallback, mode_custom) = match appearance.unwrap_or(HostAppearance::Dark) {
+        HostAppearance::Dark => (
+            &runtime.dark_name,
+            "catppuccin",
+            custom.and_then(|custom| custom.dark.as_ref()),
+        ),
+        HostAppearance::Light => (
+            &runtime.light_name,
+            "catppuccin-latte",
+            custom.and_then(|custom| custom.light.as_ref()),
+        ),
     };
     (
         resolve_palette_for_theme_name(name, fallback, runtime, mode_custom, host),
@@ -377,6 +386,7 @@ pub(crate) fn client_palette_from_config(config: &Config) -> state::Palette {
     resolve_effective_theme(&runtime, None, None).0
 }
 
+#[cfg(test)]
 pub(crate) fn client_palette_for_appearance(
     runtime: &state::ThemeRuntimeConfig,
     appearance: Option<crate::terminal_theme::HostAppearance>,
@@ -571,6 +581,7 @@ impl App {
             theme_name,
             theme_runtime,
             host_terminal_appearance: None,
+            system_appearance: None,
             host_terminal_appearance_explicit: false,
             integration_recommendations: crate::integration::integration_recommendations(),
             agent_manifest_summaries,

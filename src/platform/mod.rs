@@ -584,6 +584,12 @@ mod macos;
 #[cfg(target_os = "macos")]
 pub use macos::*;
 
+pub(crate) const SYSTEM_APPEARANCE_SUPPORTED: bool = cfg!(any(
+    target_os = "linux",
+    target_os = "macos",
+    target_os = "windows"
+));
+
 #[cfg(target_os = "windows")]
 mod windows;
 #[cfg(target_os = "windows")]

@@ -871,6 +871,68 @@ mod tests {
     use super::*;
 
     #[test]
+    fn system_appearance_is_sent_once_per_connection_and_cleared() {
+        use crate::terminal_theme::HostAppearance;
+
+        #[derive(Clone)]
+        struct Capture(std::sync::Arc<std::sync::Mutex<Vec<ClientMessage>>>);
+
+        impl endpoint::EndpointTransport for Capture {
+            fn send(&mut self, message: &ClientMessage) -> std::io::Result<()> {
+                self.0.lock().unwrap().push(message.clone());
+                Ok(())
+            }
+        }
+
+        let sent = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let connect = |generation| {
+            endpoint::EndpointRegistry::new(
+                Capture(sent.clone()),
+                generation,
+                endpoint::EndpointNegotiation::new(Vec::new(), Vec::new()),
+            )
+        };
+        let mut endpoints = connect(1);
+        let mut state = ClientState::test_new();
+
+        // Clients that do not follow the system never send the control.
+        state.sync_system_appearance(&mut endpoints);
+        assert!(sent.lock().unwrap().is_empty());
+
+        let set = |state: &mut ClientState, appearance| {
+            let shell = state.shell.as_mut().unwrap();
+            shell.set_system_appearance(appearance);
+        };
+        set(&mut state, Some(HostAppearance::Dark));
+        state.sync_system_appearance(&mut endpoints);
+        state.sync_system_appearance(&mut endpoints);
+        assert_eq!(sent.lock().unwrap().len(), 1);
+
+        let mut endpoints = connect(2);
+        state.sync_system_appearance(&mut endpoints);
+        assert_eq!(sent.lock().unwrap().len(), 2);
+
+        set(&mut state, None);
+        state.sync_system_appearance(&mut endpoints);
+        let appearances = sent
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|message| match message {
+                ClientMessage::EndpointControl { kind, data } => {
+                    assert_eq!(kind, crate::protocol::endpoint::SYSTEM_APPEARANCE_KIND);
+                    crate::protocol::endpoint::parse_system_appearance(data)
+                }
+                other => panic!("unexpected message {other:?}"),
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            appearances,
+            [Some(HostAppearance::Dark), Some(HostAppearance::Dark), None]
+        );
+    }
+
+    #[test]
     fn host_color_reaches_server_before_first_snapshot() {
         #[derive(Clone)]
         struct Capture(std::sync::Arc<std::sync::Mutex<Vec<ClientMessage>>>);

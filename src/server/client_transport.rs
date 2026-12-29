@@ -653,6 +653,11 @@ pub(crate) enum ServerEvent {
         client_id: u64,
         update: crate::protocol::ClientHostThemeUpdate,
     },
+    /// A client-owned shell reported its operating system's light/dark appearance.
+    ClientShellSystemAppearance {
+        client_id: u64,
+        appearance: Option<crate::terminal_theme::HostAppearance>,
+    },
     /// A client-owned shell reported whether its outer terminal has focus.
     ClientShellFocus { client_id: u64, focused: bool },
     /// A client-owned shell updated its local mouse-capture preference.
@@ -1489,6 +1494,14 @@ fn client_read_loop_with_endpoint_controls(
                 ServerEvent::ClientShellPresentationSync {
                     client_id,
                     token: data,
+                }
+            }
+            ClientMessage::EndpointControl { kind, data }
+                if kind == crate::protocol::endpoint::SYSTEM_APPEARANCE_KIND =>
+            {
+                ServerEvent::ClientShellSystemAppearance {
+                    client_id,
+                    appearance: crate::protocol::endpoint::parse_system_appearance(&data),
                 }
             }
             ClientMessage::EndpointControl { kind, data } => {

@@ -46,6 +46,14 @@ pub(crate) fn canonical_theme_name(name: &str) -> Option<&'static str> {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ThemeAutoSwitchSource {
+    #[default]
+    Terminal,
+    System,
+}
+
 /// Theme configuration: pick a built-in or override individual tokens.
 ///
 /// ```toml
@@ -61,8 +69,10 @@ pub(crate) fn canonical_theme_name(name: &str) -> Option<&'static str> {
 pub struct ThemeConfig {
     /// Built-in theme name. Default: "catppuccin".
     pub name: Option<String>,
-    /// Follow host terminal light/dark appearance and switch between theme names.
+    /// Switch between theme names to follow light/dark appearance.
     pub auto_switch: bool,
+    /// Appearance source when `auto_switch` is enabled: `terminal` or `system`.
+    pub auto_switch_source: ThemeAutoSwitchSource,
     /// Theme name used when `auto_switch` selects a dark appearance.
     pub dark_name: Option<String>,
     /// Theme name used when `auto_switch` selects a light appearance.
@@ -282,6 +292,10 @@ light_name = "catppuccin-latte"
         let config: Config = toml::from_str(toml).unwrap();
         assert_eq!(config.theme.name.as_deref(), Some("catppuccin"));
         assert!(config.theme.auto_switch);
+        assert_eq!(
+            config.theme.auto_switch_source,
+            ThemeAutoSwitchSource::Terminal
+        );
         assert_eq!(config.theme.dark_name.as_deref(), Some("tokyo-night"));
         assert_eq!(config.theme.light_name.as_deref(), Some("catppuccin-latte"));
     }

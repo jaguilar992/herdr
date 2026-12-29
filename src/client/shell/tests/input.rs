@@ -165,9 +165,10 @@ dark_name = "catppuccin"
     assert_eq!(state.config.palette, light);
 
     let select = |name| {
-        crate::config::THEME_NAMES
-            .iter()
-            .position(|candidate| *candidate == name)
+        crate::client::shell::theme::ThemeChoice::all()
+            .position(|candidate| {
+                candidate == crate::client::shell::theme::ThemeChoice::Fixed(name)
+            })
             .unwrap()
     };
     // Selecting the original manual name is still a deliberate preview under auto-switch.
@@ -186,7 +187,7 @@ dark_name = "catppuccin"
     let mut config = config;
     config.ui.sound.enabled = false;
     state.config.apply_live_config(&config, &[], &[]);
-    state.refresh_host_palette();
+    state.refresh_theme_palette();
     assert_eq!(state.config.palette, preview);
     assert_eq!(state.config.theme_name, "dracula");
     assert!(!state.config.sound_enabled);
@@ -210,9 +211,8 @@ fn settings_cancel_after_config_reload_keeps_rollback_name_and_palette_together(
             HostAppearance::Light,
         )]);
         state.open_settings_overlay();
-        let preview_index = crate::config::THEME_NAMES
-            .iter()
-            .position(|name| *name == "dracula")
+        let preview_index = crate::client::shell::theme::ThemeChoice::all()
+            .position(|choice| choice == crate::client::shell::theme::ThemeChoice::Fixed("dracula"))
             .unwrap();
         state.select_settings_choice(preview_index);
         let preview = state.config.palette.clone();
@@ -220,7 +220,7 @@ fn settings_cancel_after_config_reload_keeps_rollback_name_and_palette_together(
         config.theme.name = Some("nord".into());
         config.theme.light_name = Some("one-light".into());
         state.config.apply_live_config(&config, &[], &[]);
-        state.refresh_host_palette();
+        state.refresh_theme_palette();
         assert_eq!(state.config.theme_name, "dracula");
         assert_eq!(state.config.palette, preview);
 
@@ -237,7 +237,10 @@ fn settings_cancel_after_config_reload_keeps_rollback_name_and_palette_together(
         let Some(ClientShellOverlay::Settings(settings)) = state.overlay.as_ref() else {
             panic!("expected Settings to reopen");
         };
-        assert_eq!(crate::config::THEME_NAMES[settings.selected], "nord");
+        assert_eq!(
+            crate::client::shell::theme::ThemeChoice::all().nth(settings.selected),
+            Some(crate::client::shell::theme::ThemeChoice::Fixed("nord"))
+        );
     }
 }
 

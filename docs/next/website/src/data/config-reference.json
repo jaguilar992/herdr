@@ -50,7 +50,17 @@
           "key": "theme.auto_switch",
           "type": "boolean",
           "default": "false",
-          "description": "Follow host terminal light/dark appearance and switch between theme names."
+          "description": "Switch between theme names to follow light/dark appearance."
+        },
+        {
+          "key": "theme.auto_switch_source",
+          "type": "string",
+          "default": "\"terminal\"",
+          "description": "Appearance source when auto_switch is enabled. System appearance is read on macOS, Windows, and Linux (XDG desktop portal); without a system preference it falls back to terminal appearance.",
+          "values": [
+            "terminal",
+            "system"
+          ]
         },
         {
           "key": "theme.dark_name",

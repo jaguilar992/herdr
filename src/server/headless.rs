@@ -833,6 +833,7 @@ impl HeadlessServer {
         let host_terminal_theme = client.host_terminal_theme;
         let host_terminal_appearance = client.host_terminal_appearance;
         let host_terminal_appearance_explicit = client.host_terminal_appearance_explicit;
+        let system_appearance = client.system_appearance;
         let outer_terminal_focus = client.outer_terminal_focus;
 
         self.effective_size = terminal_size;
@@ -850,6 +851,7 @@ impl HeadlessServer {
             host_terminal_appearance,
             host_terminal_appearance_explicit,
         );
+        self.app.set_system_appearance(system_appearance);
     }
 
     fn sync_visible_server_config_diagnostic(&mut self, uses_local_keybindings: bool) {
@@ -2279,6 +2281,21 @@ impl HeadlessServer {
                     self.resize_shared_runtime_to_effective_size_before_input();
                 }
                 changed
+            }
+            ServerEvent::ClientShellSystemAppearance {
+                client_id,
+                appearance,
+            } => {
+                let Some(client) = self.clients.get_mut(&client_id) else {
+                    return false;
+                };
+                if !matches!(client.mode, ClientConnectionMode::ClientShell) {
+                    return false;
+                }
+                client.system_appearance = appearance;
+                client.shell_surface_active
+                    && self.foreground_client_id == Some(client_id)
+                    && self.app.set_system_appearance(appearance)
             }
             ServerEvent::ClientShellFocus { client_id, focused } => {
                 let Some(client) = self.clients.get(&client_id) else {

@@ -364,7 +364,7 @@ impl ClientShellState {
             self.reconcile_input_source();
         }
         if host_palette_changed {
-            outcome.repaint |= self.refresh_host_palette();
+            outcome.repaint |= self.refresh_theme_palette();
         }
         outcome.repaint |= self.resume_mobile_switcher_if_ready();
         outcome
