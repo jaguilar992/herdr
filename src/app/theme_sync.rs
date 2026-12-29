@@ -64,6 +64,12 @@ impl App {
         theme_changed || released || repainted
     }
 
+    /// Only Herdr's own theme follows the system; panes keep the terminal's appearance.
+    pub(crate) fn set_system_appearance(&mut self, appearance: Option<HostAppearance>) -> bool {
+        self.state.system_appearance = appearance;
+        self.refresh_effective_app_theme()
+    }
+
     pub(crate) fn pane_host_terminal_appearance(&self) -> Option<HostAppearance> {
         if self.pending_host_appearance_deadline.is_some() {
             // New panes must describe the background available during the hold.
@@ -99,7 +105,10 @@ impl App {
     pub(super) fn refresh_effective_app_theme(&mut self) -> bool {
         let (palette, theme_name) = super::resolve_effective_theme(
             &self.state.theme_runtime,
-            self.state.host_terminal_appearance,
+            self.state.theme_runtime.appearance(
+                self.state.system_appearance,
+                self.state.host_terminal_appearance,
+            ),
             None,
         );
         if self.state.theme_name == theme_name && self.state.palette == palette {

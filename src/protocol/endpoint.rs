@@ -27,6 +27,9 @@ pub const PRESENTATION_EFFECTS_READY_KIND: &str = "endpoint.presentation.ready.v
 pub const HEALTH_CHECK_CAPABILITY: &str = "health_check";
 pub const HEALTH_PING_KIND: &str = "endpoint.health.ping.v1";
 pub const HEALTH_PONG_KIND: &str = "endpoint.health.pong.v1";
+/// Optional client control: the OS appearance (`dark`, `light`, or `none`) used by servers
+/// that follow the system theme. Older servers ignore it.
+pub const SYSTEM_APPEARANCE_KIND: &str = "endpoint.system-appearance.v1";
 pub const AGENT_VIEW_PROJECTION_CAPABILITY: &str = "agent_view_projection";
 pub const AGENT_VIEW_PROJECTION_KIND: &str = "endpoint.agent-view.v1";
 pub const AGENT_COMPLETIONS_CAPABILITY: &str = "agent_completions";
@@ -120,6 +123,32 @@ pub struct EndpointServerWelcome {
     pub capabilities: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<EndpointHandshakeError>,
+}
+
+pub(crate) fn system_appearance_message(
+    appearance: Option<crate::terminal_theme::HostAppearance>,
+) -> super::ClientMessage {
+    use crate::terminal_theme::HostAppearance;
+
+    super::ClientMessage::EndpointControl {
+        kind: SYSTEM_APPEARANCE_KIND.into(),
+        data: match appearance {
+            Some(HostAppearance::Dark) => "dark",
+            Some(HostAppearance::Light) => "light",
+            None => "none",
+        }
+        .into(),
+    }
+}
+
+pub(crate) fn parse_system_appearance(data: &str) -> Option<crate::terminal_theme::HostAppearance> {
+    use crate::terminal_theme::HostAppearance;
+
+    match data {
+        "dark" => Some(HostAppearance::Dark),
+        "light" => Some(HostAppearance::Light),
+        _ => None,
+    }
 }
 
 pub fn snapshot_message(snapshot: &ClientShellSnapshot) -> serde_json::Result<ServerMessage> {

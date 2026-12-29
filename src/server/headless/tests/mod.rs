@@ -4070,6 +4070,57 @@ fn client_shell_host_theme_follows_foreground_client() {
     assert!(!server.app.state.host_terminal_appearance_explicit);
 }
 
+#[test]
+fn server_theme_follows_the_foreground_client_system_appearance() {
+    use crate::terminal_theme::HostAppearance;
+
+    let mut server = test_headless_server();
+    let theme = &mut server.app.state.theme_runtime;
+    theme.auto_switch = true;
+    theme.auto_switch_source = crate::config::ThemeAutoSwitchSource::System;
+    for client_id in [1, 2] {
+        let mut client = ClientConnection::new(
+            (80, 24),
+            crate::kitty_graphics::HostCellSize::default(),
+            client_id,
+            RenderEncoding::SemanticFrame,
+            None,
+        );
+        client.mode = ClientConnectionMode::ClientShell;
+        server.clients.insert(client_id, client);
+    }
+    server.foreground_client_id = Some(1);
+    let system = |client_id, appearance| ServerEvent::ClientShellSystemAppearance {
+        client_id,
+        appearance,
+    };
+
+    server.handle_server_event(ServerEvent::ClientShellHostTheme {
+        client_id: 1,
+        update: protocol::ClientHostThemeUpdate::Appearance(protocol::ClientHostAppearance::Dark),
+    });
+    assert_eq!(server.app.state.theme_name, "catppuccin");
+
+    assert!(server.handle_server_event(system(1, Some(HostAppearance::Light))));
+    assert_eq!(server.app.state.theme_name, "catppuccin-latte");
+    assert_eq!(
+        server.app.state.host_terminal_appearance,
+        Some(HostAppearance::Dark),
+        "panes keep describing the terminal"
+    );
+
+    assert!(!server.handle_server_event(system(2, Some(HostAppearance::Dark))));
+    assert_eq!(server.app.state.theme_name, "catppuccin-latte");
+    server.foreground_client_id = Some(2);
+    server.sync_foreground_client_state();
+    assert_eq!(server.app.state.theme_name, "catppuccin");
+
+    server.foreground_client_id = Some(1);
+    server.sync_foreground_client_state();
+    assert!(server.handle_server_event(system(1, None)));
+    assert_eq!(server.app.state.theme_name, "catppuccin");
+}
+
 #[tokio::test]
 async fn foreground_switch_coalesces_pending_appearance_before_releasing_colors() {
     use crate::terminal::{TerminalId, TerminalRuntime};

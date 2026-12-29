@@ -40,6 +40,12 @@ pub(super) struct ClientState {
     /// Latest physical host theme observations, retained so an endpoint selected after the
     /// observation receives the same client-owned baseline.
     pub(super) host_theme_updates: Vec<crate::protocol::ClientHostThemeUpdate>,
+    /// System appearance last sent, with the connection that received it.
+    pub(super) sent_system_appearance: Option<(
+        endpoint::ClientEndpointId,
+        u64,
+        Option<crate::terminal_theme::HostAppearance>,
+    )>,
     pub(super) direct_mouse_capture_preference: bool,
     pub(super) shell_mouse_capture_preference: bool,
     pub(super) direct_keyboard_protocol: crate::terminal_modes::DirectHostKeyboardState,
@@ -109,6 +115,7 @@ impl ClientState {
             endpoint_mouse_capture_requested: false,
             endpoint_sgr_pixels_requested: false,
             host_theme_updates: Vec::new(),
+            sent_system_appearance: None,
             direct_mouse_capture_preference: false,
             shell_mouse_capture_preference: false,
             direct_keyboard_protocol: Default::default(),
@@ -196,6 +203,37 @@ impl ClientState {
                     update: update.clone(),
                 },
             );
+        }
+    }
+
+    /// Tell the active server the OS appearance so the parts it draws match this client's
+    /// theme. Comparing per connection also covers reconnects and endpoint switches.
+    pub(super) fn sync_system_appearance(&mut self, endpoints: &mut endpoint::EndpointRegistry) {
+        let Some(shell) = self.shell.as_ref() else {
+            return;
+        };
+        if !endpoints.active_surface_available() {
+            return;
+        }
+        let appearance = shell.system_appearance();
+        let endpoint_id = endpoints.active_id().clone();
+        let Some(generation) = endpoints
+            .connection(&endpoint_id)
+            .map(|connection| connection.generation)
+        else {
+            return;
+        };
+        let sent = self
+            .sent_system_appearance
+            .as_ref()
+            .filter(|(id, sent_generation, _)| (id, *sent_generation) == (&endpoint_id, generation))
+            .and_then(|(_, _, appearance)| *appearance);
+        if sent == appearance {
+            return;
+        }
+        let message = crate::protocol::endpoint::system_appearance_message(appearance);
+        if endpoints.send_to(&endpoint_id, &message) == endpoint::EndpointSendOutcome::Sent {
+            self.sent_system_appearance = Some((endpoint_id, generation, appearance));
         }
     }
 

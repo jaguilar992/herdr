@@ -809,8 +809,28 @@ pub struct ThemeRuntimeConfig {
     pub dark_name: String,
     pub light_name: String,
     pub auto_switch: bool,
+    pub auto_switch_source: crate::config::ThemeAutoSwitchSource,
     pub custom: Option<crate::config::CustomThemeColors>,
     pub legacy_accent: Option<String>,
+}
+
+impl ThemeRuntimeConfig {
+    pub(crate) fn follows_system(&self) -> bool {
+        self.auto_switch && self.auto_switch_source == crate::config::ThemeAutoSwitchSource::System
+    }
+
+    /// Picks the appearance that drives `auto_switch`; the terminal is the fallback.
+    pub(crate) fn appearance(
+        &self,
+        system: Option<HostAppearance>,
+        terminal: Option<HostAppearance>,
+    ) -> Option<HostAppearance> {
+        if self.follows_system() {
+            system.or(terminal)
+        } else {
+            terminal
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -971,6 +991,8 @@ pub struct AppState {
     pub theme_runtime: ThemeRuntimeConfig,
     /// Last known foreground host terminal appearance.
     pub host_terminal_appearance: Option<HostAppearance>,
+    /// OS appearance reported by the foreground client while it follows the system.
+    pub system_appearance: Option<HostAppearance>,
     /// True when the foreground host explicitly reported appearance via Mode 2031.
     pub host_terminal_appearance_explicit: bool,
     /// Cached integration recommendations and detection manifest summaries.
@@ -1210,10 +1232,12 @@ impl AppState {
                 dark_name: "catppuccin".to_string(),
                 light_name: "catppuccin-latte".to_string(),
                 auto_switch: false,
+                auto_switch_source: Default::default(),
                 custom: None,
                 legacy_accent: None,
             },
             host_terminal_appearance: None,
+            system_appearance: None,
             host_terminal_appearance_explicit: false,
             integration_recommendations: Vec::new(),
             agent_manifest_summaries: Vec::new(),
