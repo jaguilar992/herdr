@@ -2007,6 +2007,20 @@ impl HeadlessServer {
                         return false;
                     }
                 };
+                let tab_colors = crate::server::client_shell::tab_colors(
+                    &self.app,
+                    &seed_snapshot.boot_id,
+                    seed_snapshot.revision,
+                );
+                let colors_message =
+                    match crate::protocol::endpoint::tab_colors_message(&tab_colors) {
+                        Ok(message) => message,
+                        Err(err) => {
+                            warn!(client_id, err = %err, "failed to encode tab colors");
+                            return false;
+                        }
+                    };
+                connection.shell_tab_colors = Some(tab_colors);
                 connection.shell_location = Some(location);
                 connection.shell_snapshot = Some(seed_snapshot);
                 connection.shell_agent_completions = Some(completion_projection);
@@ -2018,6 +2032,7 @@ impl HeadlessServer {
                 if let Some(message) = projection_message {
                     self.send_to_client(client_id, message);
                 }
+                self.send_to_client(client_id, colors_message);
                 self.send_to_client(client_id, completion_message);
                 self.send_to_client(client_id, snapshot_message);
                 if surface_active {

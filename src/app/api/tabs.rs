@@ -171,6 +171,37 @@ impl App {
         encode_success(id, ResponseResult::TabInfo { tab })
     }
 
+    pub(super) fn handle_tab_color_get(&self, id: String, target: TabTarget) -> String {
+        let Some((ws_idx, tab_idx)) = self.parse_tab_id(&target.tab_id) else {
+            return tab_not_found(id, &target.tab_id);
+        };
+        encode_success(
+            id,
+            ResponseResult::TabColor {
+                tab_id: self.public_tab_id(ws_idx, tab_idx).unwrap_or(target.tab_id),
+                color: self.state.workspaces[ws_idx].tabs[tab_idx].color,
+            },
+        )
+    }
+
+    pub(super) fn handle_tab_color_set(
+        &mut self,
+        id: String,
+        params: crate::api::schema::TabColorSetParams,
+    ) -> String {
+        let Some((ws_idx, tab_idx)) = self.parse_tab_id(&params.tab_id) else {
+            return tab_not_found(id, &params.tab_id);
+        };
+        self.state.workspaces[ws_idx].tabs[tab_idx].color = params.color;
+        self.schedule_session_save();
+        self.handle_tab_color_get(
+            id,
+            TabTarget {
+                tab_id: params.tab_id,
+            },
+        )
+    }
+
     pub(super) fn handle_tab_move(&mut self, id: String, params: TabMoveParams) -> String {
         let Some((ws_idx, tab_idx)) = self.parse_tab_id(&params.tab_id) else {
             return tab_not_found(id, &params.tab_id);
@@ -327,6 +358,59 @@ mod tests {
         config::{Config, ShellModeConfig},
         workspace::Workspace,
     };
+
+    #[test]
+    fn tab_color_api_sets_gets_and_clears_without_changing_identity() {
+        let (_tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        let mut app = App::new(
+            &Config::default(),
+            crate::app::AppPolicy::TEST,
+            None,
+            rx,
+            crate::api::EventHub::default(),
+        );
+        app.state.workspaces = vec![Workspace::test_new("tabs")];
+        app.state.active = Some(0);
+        let tab_id = app.public_tab_id(0, 0).unwrap();
+        let pane_id = app.state.workspaces[0].tabs[0].root_pane;
+        for color in [
+            Some("#123456".parse().unwrap()),
+            Some("#FFFFFF".parse().unwrap()),
+            None,
+        ] {
+            let result: SuccessResponse = serde_json::from_str(&app.handle_tab_color_set(
+                "set".into(),
+                crate::api::schema::TabColorSetParams {
+                    tab_id: tab_id.clone(),
+                    color,
+                },
+            ))
+            .unwrap();
+            assert!(
+                matches!(result.result, ResponseResult::TabColor { color: actual, .. } if actual == color)
+            );
+            let result: SuccessResponse = serde_json::from_str(&app.handle_tab_color_get(
+                "get".into(),
+                TabTarget {
+                    tab_id: tab_id.clone(),
+                },
+            ))
+            .unwrap();
+            assert!(
+                matches!(result.result, ResponseResult::TabColor { color: actual, .. } if actual == color)
+            );
+            assert_eq!(app.state.workspaces[0].tabs[0].root_pane, pane_id);
+            assert_eq!(app.public_tab_id(0, 0).unwrap(), tab_id);
+        }
+        let missing = app.handle_tab_color_set(
+            "bad".into(),
+            crate::api::schema::TabColorSetParams {
+                tab_id: "missing".into(),
+                color: None,
+            },
+        );
+        assert!(missing.contains("tab_not_found"));
+    }
 
     #[test]
     fn api_tab_close_last_tab_closes_workspace_and_emits_both_events() {

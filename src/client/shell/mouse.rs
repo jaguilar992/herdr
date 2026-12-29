@@ -1714,6 +1714,10 @@ impl ClientShellState {
             }
             return;
         }
+        if matches!(self.overlay, Some(ClientShellOverlay::TabColor(_))) {
+            self.handle_tab_color_mouse(&mouse, outcome);
+            return;
+        }
         if self.overlay.is_some() {
             if mouse.kind != MouseEventKind::Down(MouseButton::Left) {
                 return;

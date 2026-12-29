@@ -10,6 +10,7 @@ pub(crate) enum EndpointControlMessage {
     HealthPong,
     AgentViewProjection(DecodedAgentViewProjection),
     AgentCompletions(crate::protocol::endpoint::EndpointAgentCompletions),
+    TabColors(crate::protocol::endpoint::EndpointTabColors),
     Snapshot(Box<crate::protocol::ClientShellSnapshot>),
     Ignored,
 }
@@ -20,6 +21,11 @@ pub(crate) fn decode_endpoint_control(
 ) -> Result<EndpointControlMessage, String> {
     if kind == crate::protocol::endpoint::HEALTH_PONG_KIND {
         return Ok(EndpointControlMessage::HealthPong);
+    }
+    if kind == crate::protocol::endpoint::TAB_COLORS_KIND {
+        return Ok(serde_json::from_str(data)
+            .map(EndpointControlMessage::TabColors)
+            .unwrap_or(EndpointControlMessage::Ignored));
     }
     if kind == crate::protocol::endpoint::AGENT_COMPLETIONS_KIND {
         return Ok(serde_json::from_str(data)
@@ -74,6 +80,34 @@ pub(crate) fn protocol_failure_is_fatal(endpoint_id: &ClientEndpointId) -> bool 
 mod tests {
     use super::*;
     use crate::client::endpoint::ProfileId;
+
+    #[test]
+    fn tab_color_optional_control_roundtrips_and_ignores_invalid_payloads() {
+        let projection = crate::protocol::endpoint::EndpointTabColors {
+            boot_id: "boot".into(),
+            revision: 3,
+            colors: [("tab".into(), "#007fff".parse().unwrap())]
+                .into_iter()
+                .collect(),
+        };
+        let crate::protocol::ServerMessage::EndpointControl { kind, data } =
+            crate::protocol::endpoint::tab_colors_message(&projection).unwrap()
+        else {
+            panic!("control")
+        };
+        assert!(
+            matches!(decode_endpoint_control(&kind, &data).unwrap(), EndpointControlMessage::TabColors(decoded) if decoded == projection)
+        );
+        for data in [
+            "not json",
+            r##"{"boot_id":"boot","revision":3,"colors":{"tab":"bad"}}"##,
+        ] {
+            assert!(matches!(
+                decode_endpoint_control(&kind, data).unwrap(),
+                EndpointControlMessage::Ignored
+            ));
+        }
+    }
 
     #[test]
     fn unknown_optional_controls_are_ignored() {

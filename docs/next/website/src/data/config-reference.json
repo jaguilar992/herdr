@@ -650,6 +650,12 @@
           "description": "Rename the active tab."
         },
         {
+          "key": "keys.tab_color",
+          "type": "keybinding",
+          "default": "\"prefix+shift+c\"",
+          "description": "Choose the active tab's background color."
+        },
+        {
           "key": "keys.previous_tab",
           "type": "keybinding",
           "default": "\"prefix+p\"",

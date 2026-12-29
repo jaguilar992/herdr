@@ -56,6 +56,20 @@ cli_params! {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+pub struct TabColorSetParams {
+    pub tab_id: String,
+    #[serde(deserialize_with = "required_color")]
+    #[schemars(required)]
+    pub color: Option<crate::tab_color::TabColor>,
+}
+
+fn required_color<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<crate::tab_color::TabColor>, D::Error> {
+    Option::deserialize(deserializer)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct TabMoveParams {
     pub tab_id: String,
     pub insert_index: usize,
@@ -70,4 +84,26 @@ pub struct TabInfo {
     pub focused: bool,
     pub pane_count: usize,
     pub agent_status: AgentStatus,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tab_color_set_requires_an_explicit_valid_color_or_null() {
+        assert!(
+            serde_json::from_value::<TabColorSetParams>(serde_json::json!({"tab_id":"1"})).is_err()
+        );
+        for color in [serde_json::json!("#aB1234"), serde_json::Value::Null] {
+            assert!(serde_json::from_value::<TabColorSetParams>(
+                serde_json::json!({"tab_id":"1", "color":color})
+            )
+            .is_ok());
+        }
+        assert!(serde_json::from_value::<TabColorSetParams>(
+            serde_json::json!({"tab_id":"1", "color":"red"})
+        )
+        .is_err());
+    }
 }

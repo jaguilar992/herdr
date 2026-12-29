@@ -53,6 +53,7 @@ mod selection;
 mod server;
 mod session;
 mod sound;
+mod tab_color;
 mod terminal;
 mod terminal_effects;
 mod terminal_modes;
@@ -165,6 +166,7 @@ const DEFAULT_CONFIG: &str = r##"# herdr configuration
 # remote_image_paste = "ctrl+v" # only active in herdr --remote; empty disables raw-key image paste
 # new_tab = "prefix+c"
 # rename_tab = "prefix+shift+t"
+# tab_color = "prefix+shift+c"
 # previous_tab = "prefix+p"
 # next_tab = "prefix+n"
 # move_tab_previous = ""   # optional, e.g. "alt+shift+left" moves the tab toward the front

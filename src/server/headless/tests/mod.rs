@@ -30,10 +30,14 @@ fn client_shell_projection(
         assert_eq!(kind, expected);
         data
     };
+    let colors: protocol::endpoint::EndpointTabColors =
+        serde_json::from_str(&read_control(protocol::endpoint::TAB_COLORS_KIND)).unwrap();
     let completions: protocol::endpoint::EndpointAgentCompletions =
         serde_json::from_str(&read_control(protocol::endpoint::AGENT_COMPLETIONS_KIND)).unwrap();
     let snapshot: Box<protocol::ClientShellSnapshot> =
         serde_json::from_str(&read_control(protocol::endpoint::ENDPOINT_SNAPSHOT_KIND)).unwrap();
+    assert_eq!(colors.boot_id, snapshot.boot_id);
+    assert_eq!(colors.revision, snapshot.revision);
     assert_eq!(completions.boot_id, snapshot.boot_id);
     assert_eq!(completions.revision, snapshot.revision);
     (snapshot, completions)
@@ -805,6 +809,53 @@ async fn completion_guard_endpoint_pairs_runtime_completions_with_snapshots() {
             server.app.session_snapshot().agents[0].completion_seq,
             expected
         );
+    }
+}
+
+#[tokio::test]
+async fn tab_color_changes_stream_even_when_the_frozen_tab_snapshot_is_unchanged() {
+    let mut server = test_headless_server();
+    server.app.state.workspaces = vec![crate::workspace::Workspace::test_new("colors")];
+    server.app.state.ensure_test_terminals();
+    server.app.state.active = Some(0);
+    let (control, _render) = connect_matching_test_shell(&mut server, 78);
+    let initial = client_shell_snapshot(&control);
+    let tab_id = initial.tabs[0].tab_id.clone();
+    let mut previous_revision = initial.revision;
+    for color in [Some("#123456".parse().unwrap()), None] {
+        let response = server.app.handle_api_request(api::schema::Request {
+            id: "color".into(),
+            method: api::schema::Method::TabColorSet(api::schema::TabColorSetParams {
+                tab_id: tab_id.clone(),
+                color,
+            }),
+        });
+        assert!(serde_json::from_str::<api::schema::SuccessResponse>(&response).is_ok());
+        server.app.render_dirty.request_generic();
+        server.render_and_stream();
+        let ServerMessage::EndpointControl { kind, data } =
+            read_server_message(control.recv_timeout(Duration::from_secs(1)).unwrap())
+        else {
+            panic!("colors companion")
+        };
+        assert_eq!(kind, protocol::endpoint::TAB_COLORS_KIND);
+        let projection: protocol::endpoint::EndpointTabColors =
+            serde_json::from_str(&data).unwrap();
+        assert_eq!(projection.colors.get(&tab_id).copied(), color);
+        let _completions =
+            read_server_message(control.recv_timeout(Duration::from_secs(1)).unwrap());
+        let ServerMessage::EndpointControl { kind, data } =
+            read_server_message(control.recv_timeout(Duration::from_secs(1)).unwrap())
+        else {
+            panic!("snapshot")
+        };
+        assert_eq!(kind, protocol::endpoint::ENDPOINT_SNAPSHOT_KIND);
+        let snapshot: protocol::ClientShellSnapshot = serde_json::from_str(&data).unwrap();
+        assert_eq!(snapshot.tabs, initial.tabs);
+        assert!(snapshot.revision > previous_revision);
+        assert_eq!(projection.revision, snapshot.revision);
+        assert_eq!(projection.boot_id, snapshot.boot_id);
+        previous_revision = snapshot.revision;
     }
 }
 

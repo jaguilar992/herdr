@@ -672,6 +672,10 @@ impl ClientShellState {
                     &self.config.palette,
                 )?;
                 occlusion.cover(rendered.area);
+                if matches!(overlay, ClientShellOverlay::TabColor(_)) {
+                    self.hits.tab_color_popup = rendered.area;
+                }
+                self.hits.tab_color_rows = rendered.tab_color_rows;
                 self.hits.overlay_primary = rendered.primary;
                 self.hits.overlay_clear = rendered.clear;
                 self.hits.overlay_cancel = rendered.cancel;

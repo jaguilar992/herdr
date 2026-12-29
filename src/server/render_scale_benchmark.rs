@@ -56,13 +56,17 @@ impl RenderPipeline {
         app.state.pane_scrollbars = true;
 
         let mut client = ClientShellState::new(ClientShellConfig::from_config(config));
-        client.set_snapshot(Box::new(super::client_shell::snapshot(
-            &app,
-            "bench-boot",
-            1,
-            None,
-            None,
-        )));
+        client.set_endpoint_snapshot_for_generation(
+            &crate::client::endpoint::ClientEndpointId::Local,
+            0,
+            Box::new(super::client_shell::snapshot(
+                &app,
+                "bench-boot",
+                1,
+                None,
+                None,
+            )),
+        );
 
         Self {
             app,
@@ -96,10 +100,16 @@ impl RenderPipeline {
             1,
         )
         .expect("benchmark surface");
+        let colors = super::client_shell::tab_colors(&self.app, "bench-boot", 1);
         let server_elapsed = started.elapsed();
         self.graphics_delivery = rendered.graphics_delivery;
 
         let started = Instant::now();
+        self.client.set_endpoint_tab_colors(
+            &crate::client::endpoint::ClientEndpointId::Local,
+            0,
+            colors,
+        );
         self.client.set_pane_surface(PaneSurfaceFrame {
             boot_id: "bench-boot".into(),
             projection_revision: 1,
@@ -270,12 +280,21 @@ fn profile_snapshot_encoding(
             None,
             None,
         );
+        let colors = super::client_shell::tab_colors(&pipeline.app, "bench-boot", 1);
         let construction_elapsed = started.elapsed();
         for client_index in 0..client_count {
             let mut snapshot = template.clone();
             snapshot.revision = client_index as u64 + 1;
             let mut completions = completions.clone();
             completions.revision = snapshot.revision;
+            let mut colors = colors.clone();
+            colors.revision = snapshot.revision;
+            let companion = crate::protocol::endpoint::tab_colors_message(&colors)
+                .expect("benchmark tab colors should serialize");
+            black_box(
+                bincode::serde::encode_to_vec(companion, bincode::config::standard())
+                    .expect("benchmark tab colors should frame"),
+            );
             let companion = crate::protocol::endpoint::agent_completions_message(&completions)
                 .expect("benchmark completion projection should serialize");
             black_box(
@@ -304,7 +323,7 @@ fn print_snapshot_encoding_profiles(label: &str, build: fn(usize) -> Vec<Workspa
     for count in [1, 15, 118] {
         for client_count in [1, 2] {
             for hidden_output in [false, true] {
-                if hidden_output && label != "background workspaces" {
+                if hidden_output && !label.ends_with("background workspaces") {
                     continue;
                 }
                 let (construction, stats) =
@@ -606,6 +625,17 @@ fn print_surface_reuse_profiles() {
 #[tokio::test(flavor = "current_thread")]
 #[ignore = "manual client-rendered pipeline scaling profile"]
 async fn render_scale_profile() {
+    let colored_workspaces = |count| {
+        let mut workspaces = workspaces(count);
+        for workspace in &mut workspaces {
+            for tab in &mut workspace.tabs {
+                tab.color = Some(crate::tab_color::TabColor(0, 127, 255));
+            }
+        }
+        workspaces
+    };
+    print_profiles("colored background workspaces", colored_workspaces);
+    print_snapshot_encoding_profiles("colored background workspaces", colored_workspaces);
     print_profiles("background workspaces (one pane each)", workspaces);
     print_snapshot_encoding_profiles("background workspaces", workspaces);
     print_profiles("active panes (one workspace)", active_panes);

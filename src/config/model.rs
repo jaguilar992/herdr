@@ -391,6 +391,8 @@ pub struct KeysConfig {
     pub new_tab: BindingConfig,
     /// Rename the active tab. Default: "prefix+shift+t".
     pub rename_tab: BindingConfig,
+    /// Choose the active tab's background color. Default: "prefix+shift+c".
+    pub tab_color: BindingConfig,
     /// Select the previous tab. Default: "prefix+p".
     pub previous_tab: BindingConfig,
     /// Select the next tab. Default: "prefix+n".
@@ -528,6 +530,8 @@ pub(crate) struct KeysConfigOverlay {
     new_tab: Option<BindingConfig>,
     #[serde(skip_serializing_if = "Option::is_none")]
     rename_tab: Option<BindingConfig>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    tab_color: Option<BindingConfig>,
     #[serde(skip_serializing_if = "Option::is_none")]
     previous_tab: Option<BindingConfig>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -671,6 +675,7 @@ impl<'de> Deserialize<'de> for KeysConfig {
         apply_field!(remote_image_paste);
         apply_field!(new_tab);
         apply_field!(rename_tab);
+        apply_field!(tab_color);
         apply_field!(previous_tab);
         apply_field!(next_tab);
         apply_field!(move_tab_previous);
@@ -776,6 +781,7 @@ impl KeysConfig {
         copy_user_field!(remote_image_paste);
         copy_effective_action_field!(new_tab, keybinds.new_tab);
         copy_effective_action_field!(rename_tab, keybinds.rename_tab);
+        copy_effective_action_field!(tab_color, keybinds.tab_color);
         copy_effective_action_field!(previous_tab, keybinds.previous_tab);
         copy_effective_action_field!(next_tab, keybinds.next_tab);
         copy_effective_action_field!(move_tab_previous, keybinds.move_tab_previous);
@@ -1148,6 +1154,7 @@ impl Default for KeysConfig {
             remote_image_paste: "ctrl+v".into(),
             new_tab: BindingConfig::one("prefix+c"),
             rename_tab: BindingConfig::one("prefix+shift+t"),
+            tab_color: BindingConfig::one("prefix+shift+c"),
             previous_tab: BindingConfig::one("prefix+p"),
             next_tab: BindingConfig::one("prefix+n"),
             move_tab_previous: BindingConfig::empty(),
